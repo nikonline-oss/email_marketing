@@ -1,0 +1,67 @@
+﻿@model TemplateIndexViewModel
+@{
+    ViewData["Title"] = "Шаблоны";
+    var canEdit = RoleAccess.CanEdit(User);
+}
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">Почтовые шаблоны</h2>
+            <p class="panel-subtitle">Готовые темы и HTML-основы для будущих рассылок.</p>
+        </div>
+        @if (canEdit)
+        {
+            <a class="btn btn-primary" asp-controller="Templates" asp-action="Edit">Новый шаблон</a>
+        }
+    </div>
+
+    @if (Model.Templates.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>Шаблонов пока нет</strong>
+            Создайте первый шаблон, чтобы быстро собирать письма.
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Название</th>
+                        <th>Тема письма</th>
+                        <th>Описание</th>
+                        <th>Обновлён</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var template in Model.Templates)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@template.Name</td>
+                            <td>@(string.IsNullOrWhiteSpace(template.Subject) ? "—" : template.Subject)</td>
+                            <td class="muted">@(template.Description ?? "—")</td>
+                            <td class="nowrap">@UiText.FormatDate(template.UpdatedAt)</td>
+                            <td class="table-actions">
+                                @if (canEdit)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Templates" asp-action="Edit" asp-route-id="@template.Id">Изменить</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+
+

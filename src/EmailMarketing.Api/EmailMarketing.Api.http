@@ -1,0 +1,113 @@
+@host = http://localhost:5118
+@api = {{host}}/api/email-marketing
+@apiKey = local-email-marketing-api-key-2026
+
+# 1. Campaign
+# @name createCampaign
+POST {{api}}/campaigns
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{
+  "name": "December launch",
+  "description": "Example campaign"
+}
+
+###
+@campaignId = {{createCampaign.response.body.$.id}}
+
+# 2. Contacts
+# @name createContact
+POST {{api}}/contacts
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{
+  "email": "customer@example.com",
+  "name": "Иван",
+  "attributes": {
+    "city": "Москва"
+  },
+  "consentStatus": "Confirmed"
+}
+
+###
+@contactId = {{createContact.response.body.$.id}}
+
+# 3. Static segment
+# @name createSegment
+POST {{api}}/segments
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{
+  "name": "Manual list",
+  "description": "Contacts added by hand",
+  "kind": "Static"
+}
+
+###
+@segmentId = {{createSegment.response.body.$.id}}
+
+# 4. Add contact to segment
+POST {{api}}/segments/{{segmentId}}/contacts/{{contactId}}
+Accept: application/json
+X-Api-Key: {{apiKey}}
+
+### 5. Mailing with personalization and a required unsubscribe link
+# @name createMailing
+POST {{api}}/mailings
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{
+  "campaignId": "{{campaignId}}",
+  "name": "December newsletter",
+  "subject": "Привет, {{Name}}!",
+  "fromEmail": "noreply@example.com",
+  "fromName": "Example",
+  "htmlBody": "<h1>Привет, {{Name}}!</h1><p>Новости декабря для {{Attribute.city}}.</p>",
+  "textBody": "Привет, {{Name}}! Новости декабря.",
+  "segments": [
+    {
+      "segmentId": "{{segmentId}}",
+      "include": true
+    }
+  ]
+}
+
+###
+@mailingId = {{createMailing.response.body.$.id}}
+
+# 6. Test send (requires a working SMTP server)
+POST {{api}}/mailings/{{mailingId}}/test
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{
+  "toEmail": "test@example.com",
+  "name": "Тестовый получатель",
+  "attributes": {
+    "city": "Казань"
+  }
+}
+
+### 7. Send now
+POST {{api}}/mailings/{{mailingId}}/send-now
+Accept: application/json
+X-Api-Key: {{apiKey}}
+
+### 8. Queue status
+GET {{api}}/mailings/{{mailingId}}/recipients
+Accept: application/json
+X-Api-Key: {{apiKey}}
+
+### 9. Statistics
+GET {{api}}/mailings/{{mailingId}}/statistics
+Accept: application/json
+X-Api-Key: {{apiKey}}
+
+### 10. Global settings
+GET {{api}}/settings
+Accept: application/json
+X-Api-Key: {{apiKey}}

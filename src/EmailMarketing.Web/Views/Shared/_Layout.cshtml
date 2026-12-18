@@ -1,0 +1,123 @@
+@inject IConfiguration Configuration
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var isIndex = currentController.Equals("Dashboard", StringComparison.OrdinalIgnoreCase);
+    var isStatistics = currentController.Equals("Statistics", StringComparison.OrdinalIgnoreCase);
+    var isMailings = currentController.Equals("Mailings", StringComparison.OrdinalIgnoreCase);
+    var isCampaigns = currentController.Equals("Campaigns", StringComparison.OrdinalIgnoreCase);
+    var isTemplates = currentController.Equals("Templates", StringComparison.OrdinalIgnoreCase);
+    var isSegments = currentController.Equals("Segments", StringComparison.OrdinalIgnoreCase);
+    var isContacts = currentController.Equals("Contacts", StringComparison.OrdinalIgnoreCase);
+    var isSettings = currentController.Equals("Settings", StringComparison.OrdinalIgnoreCase);
+    var isUsers = currentController.Equals("Users", StringComparison.OrdinalIgnoreCase);
+    var mailpitUrl = Configuration["Web:MailpitUrl"] ?? "http://localhost:8025";
+    var openApiUrl = Configuration["Web:OpenApiUrl"] ?? "http://localhost:5118/openapi/v1.json";
+    var apiUrl = Configuration["EmailMarketingApi:BaseUrl"] ?? "http://localhost:5118";
+    var displayName = User.FindFirst(AppClaimTypes.DisplayName)?.Value ?? User.Identity?.Name ?? "Пользователь";
+    var initial = string.IsNullOrWhiteSpace(displayName) ? "?" : displayName[..1].ToUpperInvariant();
+    var roleLabels = RoleAccess.PrimaryRoleLabel(User);
+    var canEdit = RoleAccess.CanEdit(User);
+    var isAdmin = RoleAccess.IsAdmin(User);
+}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · EmailMarketing</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" asp-controller="Dashboard" asp-action="Index" aria-label="EmailMarketing — на главную">
+                <span class="brand-mark">EM</span>
+                <span>EmailMarketing</span>
+            </a>
+
+            <nav class="sidebar-nav" aria-label="Основная навигация">
+                <div class="side-group">
+                    <div class="side-group-title">Обзор</div>
+                    <a class="side-link @(isIndex ? "active" : string.Empty)" asp-controller="Dashboard" asp-action="Index">Дашборд</a>
+                    <a class="side-link @(isStatistics ? "active" : string.Empty)" asp-controller="Statistics" asp-action="Index">Статистика</a>
+                </div>
+                <div class="side-group">
+                    <div class="side-group-title">Маркетинг</div>
+                    <a class="side-link @(isMailings ? "active" : string.Empty)" asp-controller="Mailings" asp-action="Index">Рассылки</a>
+                    <a class="side-link @(isCampaigns ? "active" : string.Empty)" asp-controller="Campaigns" asp-action="Index">Кампании</a>
+                    <a class="side-link @(isTemplates ? "active" : string.Empty)" asp-controller="Templates" asp-action="Index">Шаблоны</a>
+                    <a class="side-link @(isSegments ? "active" : string.Empty)" asp-controller="Segments" asp-action="Index">Сегменты</a>
+                    <a class="side-link @(isContacts ? "active" : string.Empty)" asp-controller="Contacts" asp-action="Index">Контакты</a>
+                </div>
+                @if (isAdmin)
+                {
+                    <div class="side-group">
+                        <div class="side-group-title">Администрирование</div>
+                        <a class="side-link @(isSettings ? "active" : string.Empty)" asp-controller="Settings" asp-action="Index">Настройки</a>
+                        <a class="side-link @(isUsers ? "active" : string.Empty)" asp-controller="Users" asp-action="Index">Пользователи</a>
+                    </div>
+                }
+            </nav>
+
+            <div class="sidebar-footer">
+                <a href="@openApiUrl" target="_blank" rel="noreferrer">OpenAPI API</a>
+                <a href="@mailpitUrl" target="_blank" rel="noreferrer">Письма в Mailpit</a>
+                <div class="sidebar-api">API: @apiUrl</div>
+            </div>
+        </aside>
+
+        <div class="main-area">
+            <header class="topbar">
+                <div>
+                    <div class="topbar-kicker">Email-маркетинг</div>
+                    <h1>@ViewData["Title"]</h1>
+                </div>
+                <div class="topbar-actions">
+                    <div class="user-chip" title="Текущий пользователь">
+                        <span class="user-avatar">@initial</span>
+                        <div>
+                            <div class="user-chip-name">@displayName</div>
+                            <div class="user-chip-role">@roleLabels</div>
+                        </div>
+                    </div>
+                    <form method="post" asp-controller="Account" asp-action="LogoutPost">
+                        <button type="submit" class="btn btn-sm btn-light">Выйти</button>
+                    </form>
+                    @if (canEdit)
+                    {
+                        <a class="btn btn-primary btn-sm" asp-controller="Mailings" asp-action="Edit">+ Новая рассылка</a>
+                    }
+                </div>
+            </header>
+
+            <main class="content">
+                @if (TempData["Success"] is string success)
+                {
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        @success
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+                    </div>
+                }
+                @if (TempData["Error"] is string error)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        @error
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+                    </div>
+                }
+
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+

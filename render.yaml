@@ -1,0 +1,84 @@
+# Blueprint for a free Render test deployment.
+# Free Render web services cannot use outbound SMTP ports 25, 465 or 587.
+# Use an SMTP relay on port 2525 (for example Brevo) or a paid Render service.
+services:
+  - type: web
+    name: email-marketing-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./src/EmailMarketing.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+      - key: ConnectionStrings__EmailMarketing
+        fromDatabase:
+          name: email-marketing-db
+          property: connectionString
+      - key: EmailMarketingSettingsFile
+        value: /tmp/email-marketing-settings.json
+      - key: EmailMarketing__ApiKey
+        generateValue: true
+      - key: EmailMarketing__ClickTrackingSigningKey
+        generateValue: true
+      - key: EmailMarketing__DefaultFromEmail
+        sync: false
+      - key: EmailMarketing__DefaultFromName
+        sync: false
+      - key: EmailMarketing__AllowedFromEmails__0
+        sync: false
+      - key: EmailMarketing__Smtp__Host
+        sync: false
+      - key: EmailMarketing__Smtp__Port
+        sync: false
+      - key: EmailMarketing__Smtp__UseStartTls
+        sync: false
+      - key: EmailMarketing__Smtp__UseSsl
+        sync: false
+      - key: EmailMarketing__Smtp__UserName
+        sync: false
+      - key: EmailMarketing__Smtp__Password
+        sync: false
+      - key: EmailMarketing__Smtp__TrustedCertificateThumbprint
+        sync: false
+      - key: EmailMarketing__Smtp__TimeoutSeconds
+        sync: false
+      - key: EmailMarketing__Smtp__ReplyToEmail
+        sync: false
+      - key: EmailMarketing__Smtp__ReplyToName
+        sync: false
+
+  - type: web
+    name: email-marketing-web
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./src/EmailMarketing.Web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /Account/Login
+    envVars:
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+      - key: EmailMarketingApi__BaseUrl
+        fromService:
+          name: email-marketing-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: EmailMarketingApi__ApiKey
+        fromService:
+          name: email-marketing-api
+          type: web
+          envVarKey: EmailMarketing__ApiKey
+      - key: WebAuth__UsersFile
+        value: /tmp/email-marketing-users.json
+      - key: WebAuth__InitialAdminPassword
+        generateValue: true
+
+databases:
+  - name: email-marketing-db
+    plan: free
+    region: frankfurt
+    databaseName: email_marketing
+    user: email_marketing

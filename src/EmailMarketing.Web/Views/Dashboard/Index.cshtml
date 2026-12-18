@@ -1,0 +1,148 @@
+﻿@model DashboardViewModel
+@{
+    ViewData["Title"] = "Дашборд";
+    var canEdit = RoleAccess.CanEdit(User);
+}
+
+<div class="hero-panel">
+    <div>
+        <h2>Почтовые рассылки под контролем</h2>
+        <p>
+            Создавайте кампании, собирайте аудитории, готовьте письма и следите за доставкой,
+            открытиями и отписками в одном месте.
+        </p>
+    </div>
+    @if (canEdit)
+    {
+        <a class="btn" asp-controller="Mailings" asp-action="Edit">Создать рассылку</a>
+    }
+</div>
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">
+        <strong>API недоступен.</strong> @Model.ErrorMessage
+    </div>
+}
+
+<div class="grid-cards">
+    <div class="stat-card">
+        <div class="stat-label">Кампании</div>
+        <div class="stat-value">@Model.CampaignsCount</div>
+        <div class="stat-hint">контейнеры для рассылок</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Рассылки</div>
+        <div class="stat-value">@Model.MailingsCount</div>
+        <div class="stat-hint">@Model.ActiveMailingsCount в работе</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Контакты</div>
+        <div class="stat-value">@Model.ContactsCount</div>
+        <div class="stat-hint">адресаты в базе</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Сегменты</div>
+        <div class="stat-value">@Model.SegmentsCount</div>
+        <div class="stat-hint">статические и динамические</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Шаблоны</div>
+        <div class="stat-value">@Model.TemplatesCount</div>
+        <div class="stat-hint">заготовки писем</div>
+    </div>
+</div>
+
+<div class="stats-split">
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Последние рассылки</h2>
+                <p class="panel-subtitle">Свежие черновики и отправки.</p>
+            </div>
+            <a class="btn btn-sm btn-light" asp-controller="Mailings" asp-action="Index">Все рассылки</a>
+        </div>
+
+        @if (Model.RecentMailings.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Рассылок пока нет</strong>
+                Создайте первую рассылку — она появится здесь.
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Рассылка</th>
+                            <th>Кампания</th>
+                            <th>Статус</th>
+                            <th>Создана</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var mailing in Model.RecentMailings)
+                        {
+                            <tr>
+                                <td>
+                                    <a asp-controller="Mailings" asp-action="Details" asp-route-id="@mailing.Id" class="fw-semibold text-decoration-none">
+                                        @mailing.Name
+                                    </a>
+                                    <div class="small-muted">@mailing.Subject</div>
+                                </td>
+                                <td>
+                                    @(Model.CampaignNames.TryGetValue(mailing.CampaignId, out var campaignName)
+                                        ? campaignName
+                                        : "—")
+                                </td>
+                                <td>
+                                    <span class="status-badge @UiText.MailingStatusClass(mailing.Status)">
+                                        @UiText.MailingStatusLabel(mailing.Status)
+                                    </span>
+                                </td>
+                                <td class="nowrap">@UiText.FormatDate(mailing.CreatedAt)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <aside class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">С чего начать</h2>
+                <p class="panel-subtitle">Быстрые переходы к основным разделам.</p>
+            </div>
+        </div>
+
+        <div class="d-grid gap-2">
+            @if (canEdit)
+            {
+                <a class="btn btn-primary" asp-controller="Mailings" asp-action="Edit">Новая рассылка</a>
+                <a class="btn btn-outline-secondary" asp-controller="Segments" asp-action="Edit">Новый сегмент</a>
+                <a class="btn btn-outline-secondary" asp-controller="Templates" asp-action="Edit">Новый шаблон</a>
+                <a class="btn btn-outline-secondary" asp-controller="Contacts" asp-action="Edit">Новый контакт</a>
+                <a class="btn btn-outline-secondary" asp-controller="Campaigns" asp-action="Edit">Новая кампания</a>
+            }
+            <a class="btn btn-outline-primary" asp-controller="Statistics" asp-action="Index">Открыть статистику</a>
+        </div>
+
+        @if (!canEdit)
+        {
+            <div class="hint-box mt-4">
+                У вашей роли только просмотр. Создание и изменение рассылок недоступно.
+            </div>
+        }
+
+        <div class="hint-box mt-4">
+            После запуска рассылки письма можно смотреть в Mailpit. Ссылка на почтовый ящик есть внизу бокового меню.
+        </div>
+    </aside>
+</div>
+
+
+

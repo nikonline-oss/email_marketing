@@ -1,0 +1,92 @@
+﻿@model ContactIndexViewModel
+@{
+    ViewData["Title"] = "Контакты";
+    var canEdit = RoleAccess.CanEdit(User);
+}
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">База контактов</h2>
+            <p class="panel-subtitle">Получатели с произвольными атрибутами и статусом согласия.</p>
+        </div>
+        <div class="action-row">
+            <input type="search" class="form-control form-control-sm" placeholder="Поиск по email или имени"
+                   data-filter-table="#contacts-table" aria-label="Поиск контактов" />
+            @if (canEdit)
+            {
+                <a class="btn btn-primary" asp-controller="Contacts" asp-action="Edit">Новый контакт</a>
+            }
+        </div>
+    </div>
+
+    @if (Model.Contacts.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>Контактов пока нет</strong>
+            Добавьте получателей или импортируйте их через API.
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table id="contacts-table" class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        <th>Имя</th>
+                        <th>Согласие</th>
+                        <th>Флаги</th>
+                        <th>Обновлён</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var contact in Model.Contacts)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@contact.Email</td>
+                            <td>@(contact.Name ?? "—")</td>
+                            <td>
+                                <span class="status-badge @UiText.ConsentStatusClass(contact.ConsentStatus)">
+                                    @UiText.ConsentStatusLabel(contact.ConsentStatus)
+                                </span>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    @if (contact.IsUnsubscribed)
+                                    {
+                                        <span class="status-badge status-cancelled">Отписан</span>
+                                    }
+                                    @if (contact.IsBlacklisted)
+                                    {
+                                        <span class="status-badge status-failed">Чёрный список</span>
+                                    }
+                                    @if (!contact.IsUnsubscribed && !contact.IsBlacklisted)
+                                    {
+                                        <span class="muted">—</span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="nowrap">@UiText.FormatDate(contact.UpdatedAt)</td>
+                            <td class="table-actions">
+                                @if (canEdit)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Contacts" asp-action="Edit" asp-route-id="@contact.Id">Изменить</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+
+

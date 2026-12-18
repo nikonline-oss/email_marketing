@@ -1,0 +1,94 @@
+﻿@model MailingIndexViewModel
+@{
+    ViewData["Title"] = "Рассылки";
+    var canEdit = RoleAccess.CanEdit(User);
+}
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">Все рассылки</h2>
+            <p class="panel-subtitle">Черновики, запланированные и уже отправленные письма.</p>
+        </div>
+        <div class="action-row">
+            <form method="get" class="inline-form">
+                <select name="CampaignId" class="form-select form-select-sm" aria-label="Фильтр по кампании">
+                    <option value="">Все кампании</option>
+                    @foreach (var campaign in Model.Campaigns)
+                    {
+                        if (Model.CampaignId == campaign.Id)
+                        {
+                            <option value="@campaign.Id" selected>@campaign.Name</option>
+                        }
+                        else
+                        {
+                            <option value="@campaign.Id">@campaign.Name</option>
+                        }
+                    }
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Фильтр</button>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.Mailings.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>Рассылок пока нет</strong>
+            Создайте черновик, выберите сегменты и запустите первую отправку.
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Рассылка</th>
+                        <th>Кампания</th>
+                        <th>Статус</th>
+                        <th>Расписание</th>
+                        <th>Создана</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var mailing in Model.Mailings)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-controller="Mailings" asp-action="Details" asp-route-id="@mailing.Id" class="fw-semibold text-decoration-none">
+                                    @mailing.Name
+                                </a>
+                                <div class="small-muted">@mailing.Subject</div>
+                            </td>
+                            <td>@(Model.CampaignNames.TryGetValue(mailing.CampaignId, out var campaignName) ? campaignName : "—")</td>
+                            <td>
+                                <span class="status-badge @UiText.MailingStatusClass(mailing.Status)">
+                                    @UiText.MailingStatusLabel(mailing.Status)
+                                </span>
+                            </td>
+                            <td class="nowrap">@(mailing.ScheduledAt is null ? "—" : UiText.FormatDate(mailing.ScheduledAt))</td>
+                            <td class="nowrap">@UiText.FormatDate(mailing.CreatedAt)</td>
+                            <td class="table-actions">
+                                <a class="btn btn-sm btn-outline-secondary" asp-controller="Mailings" asp-action="Details" asp-route-id="@mailing.Id">Открыть</a>
+                                @if (canEdit && mailing.Status == MailingStatus.Draft)
+                                {
+                                    <a class="btn btn-sm btn-outline-primary" asp-controller="Mailings" asp-action="Edit" asp-route-id="@mailing.Id">Изменить</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+
+

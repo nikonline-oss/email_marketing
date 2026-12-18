@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.db
+*.db-shm
+*.db-wal
+*.log
+artifacts/
+App_Data/
+email-marketing-settings.json
+appsettings.Development.json
+appsettings.*.local.json

@@ -1,0 +1,17 @@
+.git
+.gitignore
+.vs
+.idea
+docs
+tests
+**/bin
+**/obj
+**/*.user
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.log
+**/App_Data
+**/email-marketing-settings.json
+**/appsettings.Development.json
+**/appsettings.*.local.json

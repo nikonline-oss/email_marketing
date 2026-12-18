@@ -1,0 +1,26 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Ошибка";
+}
+
+<div class="panel">
+    <div class="eyebrow">Что-то пошло не так</div>
+    <h2 class="mt-2">Не удалось открыть страницу</h2>
+    <p class="muted mb-3">
+        Попробуйте обновить страницу. Если ошибка повторяется, проверьте, что EmailMarketing API запущен и доступен.
+    </p>
+
+    @if (Model.ShowRequestId)
+    {
+        <p class="small-muted mb-0">
+            Идентификатор запроса: <code>@Model.RequestId</code>
+        </p>
+    }
+
+    <div class="mt-4">
+        <a class="btn btn-primary" asp-controller="Dashboard" asp-action="Index">Вернуться на дашборд</a>
+    </div>
+</div>
+
+
+

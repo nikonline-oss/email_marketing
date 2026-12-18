@@ -1,0 +1,282 @@
+@model MailingDetailsViewModel
+@{
+    ViewData["Title"] = Model.Mailing?.Name ?? "Рассылка";
+    var mailing = Model.Mailing;
+    var canEdit = RoleAccess.CanEdit(User);
+}
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">
+        <strong>Не удалось загрузить рассылку.</strong> @Model.ErrorMessage
+    </div>
+}
+
+@if (mailing is null)
+{
+    <div class="panel">
+        <div class="empty-state">
+            <strong>Рассылка не найдена</strong>
+            <a asp-controller="Mailings" asp-action="Index">Вернуться к списку</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <div class="eyebrow">Рассылка</div>
+                <h2 class="panel-title mt-1">@mailing.Name</h2>
+                <p class="panel-subtitle">@mailing.Subject</p>
+            </div>
+            <div class="action-row">
+                <span class="status-badge @UiText.MailingStatusClass(mailing.Status)">
+                    @UiText.MailingStatusLabel(mailing.Status)
+                </span>
+                <a class="btn btn-sm btn-light" asp-controller="Mailings" asp-action="Index">К списку</a>
+            </div>
+        </div>
+
+        <dl class="meta-list">
+            <div>
+                <dt>Кампания</dt>
+                <dd>@(Model.CampaignName ?? "—")</dd>
+            </div>
+            <div>
+                <dt>Отправитель</dt>
+                <dd>@(string.IsNullOrWhiteSpace(mailing.FromName) ? mailing.FromEmail : $"{mailing.FromName} <{mailing.FromEmail}>")</dd>
+            </div>
+            <div>
+                <dt>Создана</dt>
+                <dd>@UiText.FormatDate(mailing.CreatedAt)</dd>
+            </div>
+            <div>
+                <dt>Запланирована</dt>
+                <dd>@UiText.FormatDate(mailing.ScheduledAt)</dd>
+            </div>
+            <div>
+                <dt>Старт отправки</dt>
+                <dd>@UiText.FormatDate(mailing.StartedAt)</dd>
+            </div>
+            <div>
+                <dt>Завершена</dt>
+                <dd>@UiText.FormatDate(mailing.CompletedAt)</dd>
+            </div>
+        </dl>
+
+        <div class="mt-3">
+            @if (Model.IncludedSegments.Count > 0)
+            {
+                <span class="eyebrow me-2">Включено</span>
+                @foreach (var segment in Model.IncludedSegments)
+                {
+                    <span class="status-badge status-sent me-1">@segment</span>
+                }
+            }
+            @if (Model.ExcludedSegments.Count > 0)
+            {
+                <span class="eyebrow ms-3 me-2">Исключено</span>
+                @foreach (var segment in Model.ExcludedSegments)
+                {
+                    <span class="status-badge status-failed me-1">@segment</span>
+                }
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(mailing.LastError))
+        {
+            <div class="alert alert-warning mt-3 mb-0" role="alert">
+                <strong>Последняя ошибка:</strong> @mailing.LastError
+            </div>
+        }
+
+        @if (canEdit)
+        {
+            <div class="action-row mt-4">
+                @if (mailing.Status == MailingStatus.Draft)
+            {
+                <a class="btn btn-sm btn-outline-secondary" asp-controller="Mailings" asp-action="Edit" asp-route-id="@mailing.Id">Редактировать</a>
+            }
+
+            @if (mailing.Status is MailingStatus.Draft or MailingStatus.Scheduled)
+            {
+                <form method="post" asp-controller="Mailings" asp-action="Schedule" asp-route-id="@mailing.Id" class="inline-form">
+                    <input class="form-control form-control-sm" type="datetime-local" asp-for="ScheduledAtLocal"
+                           asp-format="{0:yyyy-MM-ddTHH:mm}" aria-label="Дата и время запуска" />
+                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                        @(mailing.Status == MailingStatus.Scheduled ? "Перенести" : "Запланировать")
+                    </button>
+                </form>
+
+                <form method="post" asp-controller="Mailings" asp-action="SendNow" asp-route-id="@mailing.Id">
+                    <button type="submit" class="btn btn-sm btn-primary">Отправить сейчас</button>
+                </form>
+            }
+
+            @if (mailing.Status == MailingStatus.Sending)
+            {
+                <form method="post" asp-controller="Mailings" asp-action="Pause" asp-route-id="@mailing.Id">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Пауза</button>
+                </form>
+            }
+
+            @if (mailing.Status == MailingStatus.Paused)
+            {
+                <form method="post" asp-controller="Mailings" asp-action="Resume" asp-route-id="@mailing.Id">
+                    <button type="submit" class="btn btn-sm btn-primary">Продолжить</button>
+                </form>
+            }
+
+            @if (mailing.Status is MailingStatus.Draft or MailingStatus.Scheduled or MailingStatus.Sending or MailingStatus.Paused)
+            {
+                <form method="post" asp-controller="Mailings" asp-action="Cancel" asp-route-id="@mailing.Id" data-confirm="Отменить рассылку?">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Отменить</button>
+                </form>
+            }
+
+                @if (mailing.Status is MailingStatus.Preparing)
+                {
+                    <span class="small-muted">Идёт подготовка очереди получателей…</span>
+                }
+            </div>
+        }
+    </div>
+
+    <partial name="_StatsSummary" model="Model.Statistics" />
+
+    @if (!canEdit)
+    {
+        <div class="hint-box mb-4">
+            У вашей роли только просмотр. Тестовая отправка и управление рассылкой недоступны.
+        </div>
+    }
+
+    @if (canEdit)
+    {
+        <div class="stats-split">
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2 class="panel-title">Тестовая отправка</h2>
+                        <p class="panel-subtitle">Письмо уйдёт через SMTP API. Локально его можно увидеть в Mailpit.</p>
+                    </div>
+                </div>
+
+            <form method="post" asp-controller="Mailings" asp-action="Test" asp-route-id="@mailing.Id" class="row g-2 align-items-end">
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="TestEmail">Email для теста</label>
+                    <input class="form-control" type="email" asp-for="TestEmail" placeholder="test@example.com" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" asp-for="TestName">Имя</label>
+                    <input class="form-control" asp-for="TestName" placeholder="Тестовый получатель" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-outline-primary w-100">Отправить тест</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">Тестовая отправка: подсказка</h2>
+                    <p class="panel-subtitle">Тестовое письмо не попадает в очередь и статистику рассылки.</p>
+                </div>
+            </div>
+            <div class="hint-box">
+                Ссылка отписки в тестовом письме использует случайный токен и не сработает.
+                Для проверки реальной отправки используйте «Отправить сейчас» или «Запланировать».
+            </div>
+        </section>
+        </div>
+    }
+
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Очередь получателей</h2>
+                <p class="panel-subtitle">Всего строк: @Model.Recipients.Count</p>
+            </div>
+        </div>
+
+        @if (Model.Recipients.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Очередь пока пуста</strong>
+                Она появится после запуска рассылки.
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Email</th>
+                            <th>Статус</th>
+                            <th>Попыток</th>
+                            <th>Отправлено</th>
+                            <th>Открыто</th>
+                            <th>Клики</th>
+                            <th>Отписался</th>
+                            <th>Ошибка</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var recipient in Model.Recipients)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@recipient.Email</div>
+                                    @if (!string.IsNullOrWhiteSpace(recipient.Name))
+                                    {
+                                        <div class="small-muted">@recipient.Name</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="status-badge @UiText.RecipientStatusClass(recipient.Status)">
+                                        @UiText.RecipientStatusLabel(recipient.Status)
+                                    </span>
+                                </td>
+                                <td>@recipient.Attempts</td>
+                                <td class="nowrap">@UiText.FormatDate(recipient.SentAt)</td>
+                                <td class="nowrap">@UiText.FormatDate(recipient.OpenedAt)</td>
+                                <td class="nowrap">
+                                    @(recipient.ClickCount > 0 ? recipient.ClickCount : "—")
+                                    @if (recipient.ClickedAt is not null)
+                                    {
+                                        <div class="small-muted">@UiText.FormatDate(recipient.ClickedAt)</div>
+                                    }
+                                </td>
+                                <td class="nowrap">@UiText.FormatDate(recipient.UnsubscribedAt)</td>
+                                <td class="small-muted">@(recipient.LastError ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Содержимое письма</h2>
+                <p class="panel-subtitle">Черновой рендер шаблона без подстановки данных получателя.</p>
+            </div>
+        </div>
+
+        <iframe class="email-preview" sandbox="" title="Предпросмотр письма"
+                srcdoc="@mailing.HtmlBody"></iframe>
+
+        <details class="mt-3">
+            <summary>Показать HTML-код</summary>
+            <pre class="code-preview mt-2">@mailing.HtmlBody</pre>
+        </details>
+    </section>
+}
+
+
+

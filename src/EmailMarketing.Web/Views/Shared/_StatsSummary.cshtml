@@ -1,0 +1,80 @@
+@model EmailMarketing.Core.MailingStatistics
+@{
+    var deliveryRate = UiText.Percent(Model.Sent, Model.Total);
+    var openRate = UiText.Percent(Model.Opened, Model.Sent);
+    var clickRate = UiText.Percent(Model.Clicked, Model.Sent);
+    var unsubscribeRate = UiText.Percent(Model.Unsubscribed, Model.Sent);
+}
+
+<div class="grid-cards">
+    <div class="stat-card">
+        <div class="stat-label">В очереди</div>
+        <div class="stat-value">@UiText.FormatNumber(Model.Total)</div>
+        <div class="stat-hint">всего получателей</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Отправлено</div>
+        <div class="stat-value">@UiText.FormatNumber(Model.Sent)</div>
+        <div class="stat-hint">письма приняты транспортом</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Ошибки</div>
+        <div class="stat-value">@UiText.FormatNumber(Model.Failed)</div>
+        <div class="stat-hint">исчерпаны попытки</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Пропущено</div>
+        <div class="stat-value">@UiText.FormatNumber(Model.Skipped)</div>
+        <div class="stat-hint">отписка, отмена, блокировка</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Ожидают</div>
+        <div class="stat-value">@UiText.FormatNumber(Model.Pending)</div>
+        <div class="stat-hint">включая повторные попытки</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Открыто</div>
+        <div class="stat-value">@UiText.FormatNumber(Model.Opened)</div>
+        <div class="stat-hint">по пикселю открытия</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Перешли по ссылке</div>
+        <div class="stat-value">@UiText.FormatNumber(Model.Clicked)</div>
+        <div class="stat-hint">уникальные получатели · кликов: @UiText.FormatNumber(Model.ClickCount)</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Отписки</div>
+        <div class="stat-value">@UiText.FormatNumber(Model.Unsubscribed)</div>
+        <div class="stat-hint">отказались от рассылки</div>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">Конверсия</h2>
+            <p class="panel-subtitle">Отношение доставленных, открытых, перешедших по ссылке и отписавшихся получателей.</p>
+        </div>
+    </div>
+
+    <div class="rate-row">
+        <span>Доставка</span>
+        <div class="progress-custom progress-success"><span style="width:@(deliveryRate)%"></span></div>
+        <span class="rate-value">@deliveryRate%</span>
+    </div>
+    <div class="rate-row">
+        <span>Открытия</span>
+        <div class="progress-custom"><span style="width:@(openRate)%"></span></div>
+        <span class="rate-value">@openRate%</span>
+    </div>
+    <div class="rate-row">
+        <span>Переходы</span>
+        <div class="progress-custom"><span style="width:@(clickRate)%"></span></div>
+        <span class="rate-value">@clickRate%</span>
+    </div>
+    <div class="rate-row">
+        <span>Отписки</span>
+        <div class="progress-custom progress-warning"><span style="width:@(unsubscribeRate)%"></span></div>
+        <span class="rate-value">@unsubscribeRate%</span>
+    </div>
+</div>

@@ -1,0 +1,202 @@
+﻿@model MailingEditViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? "Редактирование рассылки" : "Новая рассылка";
+}
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+@if (Model.Segments.Count == 0)
+{
+    <div class="alert alert-warning" role="alert">
+        В базе ещё нет сегментов. <a asp-controller="Segments" asp-action="Edit" class="alert-link">Создайте сегмент</a>,
+        затем вернитесь к созданию рассылки.
+    </div>
+}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">Черновик рассылки</h2>
+            <p class="panel-subtitle">После сохранения рассылку можно протестировать, запланировать или запустить.</p>
+        </div>
+        <a class="btn btn-sm btn-light" asp-controller="Mailings" asp-action="Index">К списку</a>
+    </div>
+
+    <form method="post">
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Form.Name">Внутреннее название</label>
+                <input class="form-control" asp-for="Form.Name" autocomplete="off" />
+                <span class="text-danger" asp-validation-for="Form.Name"></span>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Form.CampaignId">Кампания</label>
+                <select class="form-select" asp-for="Form.CampaignId">
+                    @if (!Model.IsEdit)
+                    {
+                        <option value="">Кампания по умолчанию</option>
+                    }
+                    @foreach (var campaign in Model.Campaigns)
+                    {
+                        if (Model.Form.CampaignId == campaign.Id)
+                        {
+                            <option value="@campaign.Id" selected>@campaign.Name</option>
+                        }
+                        else
+                        {
+                            <option value="@campaign.Id">@campaign.Name</option>
+                        }
+                    }
+                </select>
+                <span class="text-danger" asp-validation-for="Form.CampaignId"></span>
+            </div>
+
+            @if (!Model.IsEdit)
+            {
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="Form.TemplateId">Шаблон</label>
+                    <select class="form-select" asp-for="Form.TemplateId">
+                        <option value="">Без шаблона</option>
+                        @foreach (var template in Model.Templates)
+                        {
+                            if (Model.Form.TemplateId == template.Id)
+                            {
+                                <option value="@template.Id" selected>@template.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@template.Id">@template.Name</option>
+                            }
+                        }
+                    </select>
+                    <div class="form-text">Если тема и HTML пустые, они будут взяты из шаблона.</div>
+                </div>
+            }
+
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Form.Subject">Тема письма</label>
+                <input class="form-control" asp-for="Form.Subject" autocomplete="off" />
+                <span class="text-danger" asp-validation-for="Form.Subject"></span>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Form.FromEmail">Отправитель</label>
+                <input class="form-control" asp-for="Form.FromEmail" type="email" autocomplete="off"
+                       placeholder="По умолчанию из настроек API" />
+                <span class="text-danger" asp-validation-for="Form.FromEmail"></span>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Form.FromName">Имя отправителя</label>
+                <input class="form-control" asp-for="Form.FromName" autocomplete="off" placeholder="Необязательно" />
+            </div>
+
+            <div class="col-12">
+                <label class="form-label" asp-for="Form.HtmlBody">HTML письма</label>
+                <textarea class="form-control" asp-for="Form.HtmlBody" rows="14"
+                          data-html-preview="mailing-preview" spellcheck="false"></textarea>
+                <span class="text-danger" asp-validation-for="Form.HtmlBody"></span>
+                <div class="form-text">
+                    Токены: <code>{{Name}}</code>, <code>{{Email}}</code>, <code>{{Attribute.city}}</code>,
+                    <code>{{UnsubscribeUrl}}</code>, <code>{{OpenPixelUrl}}</code>.
+                </div>
+            </div>
+
+            <div class="col-12">
+                <label class="form-label" asp-for="Form.TextBody">Текстовая версия</label>
+                <textarea class="form-control" asp-for="Form.TextBody" rows="5" spellcheck="false"></textarea>
+                <div class="form-text">Необязательно. Если пусто, будет отправлена только HTML-версия.</div>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <div class="panel-header mb-2">
+                <div>
+                    <h3 class="section-title mb-1">Сегменты получателей</h3>
+                    <p class="form-text mb-0">Можно выбрать несколько включающих и исключающих сегментов.</p>
+                </div>
+            </div>
+
+            @if (Model.Segments.Count == 0)
+            {
+                <div class="empty-state">
+                    <strong>Нет доступных сегментов</strong>
+                    <a asp-controller="Segments" asp-action="Edit">Создайте сегмент</a>, чтобы выбрать аудиторию.
+                </div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table-hover segment-picker mb-0">
+                        <thead>
+                            <tr>
+                                <th>Сегмент</th>
+                                <th>Тип</th>
+                                <th>Включить</th>
+                                <th>Исключить</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var segment in Model.Segments)
+                            {
+                                var includeId = $"include-{segment.Id}";
+                                var excludeId = $"exclude-{segment.Id}";
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@segment.Name</div>
+                                        <div class="small-muted">@(segment.Description ?? (segment.Kind == SegmentKind.Dynamic ? $"Правил: {segment.Rules.Count}" : "Ручной список"))</div>
+                                    </td>
+                                    <td>
+                                        <span class="status-badge @UiText.SegmentKindClass(segment.Kind)">
+                                            @UiText.SegmentKindLabel(segment.Kind)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <input class="form-check-input" type="checkbox" id="@includeId"
+                                               name="Form.IncludeSegmentIds" value="@segment.Id"
+                                               checked="@(Model.Form.IncludeSegmentIds.Contains(segment.Id) ? "checked" : null)" />
+                                    </td>
+                                    <td>
+                                        <input class="form-check-input" type="checkbox" id="@excludeId"
+                                               name="Form.ExcludeSegmentIds" value="@segment.Id"
+                                               checked="@(Model.Form.ExcludeSegmentIds.Contains(segment.Id) ? "checked" : null)" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-danger mt-1">@Html.ValidationMessage("Form.IncludeSegmentIds")</div>
+            }
+        </div>
+
+        <div class="action-row mt-4">
+            <button type="submit" class="btn btn-primary">Сохранить черновик</button>
+            @if (Model.IsEdit && Model.Id is not null)
+            {
+                <a class="btn btn-light" asp-controller="Mailings" asp-action="Details" asp-route-id="@Model.Id">Отмена</a>
+            }
+            else
+            {
+                <a class="btn btn-light" asp-controller="Mailings" asp-action="Index">Отмена</a>
+            }
+        </div>
+    </form>
+</div>
+
+<section class="panel preview-section" hidden="@(string.IsNullOrWhiteSpace(Model.Form.HtmlBody) ? "hidden" : null)">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">Предпросмотр HTML</h2>
+            <p class="panel-subtitle">Без подстановки персональных данных и без служебного футера.</p>
+        </div>
+    </div>
+    <iframe id="mailing-preview" class="email-preview" sandbox="" title="Предпросмотр письма"
+            srcdoc="@Model.Form.HtmlBody"></iframe>
+</section>
+
+
+

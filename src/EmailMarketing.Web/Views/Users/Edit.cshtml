@@ -1,0 +1,75 @@
+﻿@model UserEditViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? "Пользователь" : "Новый пользователь";
+}
+
+<form method="post">
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">@(Model.IsEdit ? "Параметры пользователя" : "Новый пользователь")</h2>
+                <p class="panel-subtitle">После изменений пользователь войдёт с новыми правами при следующем входе.</p>
+            </div>
+            <a class="btn btn-sm btn-light" asp-controller="Users" asp-action="Index">К списку</a>
+        </div>
+
+        <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <label class="form-label" asp-for="Form.UserName">Логин</label>
+                @if (Model.IsEdit)
+                {
+                    <input class="form-control" value="@Model.Form.UserName" readonly />
+                    <div class="form-text">Логин нельзя изменить после создания.</div>
+                }
+                else
+                {
+                    <input class="form-control" asp-for="Form.UserName" autocomplete="off" />
+                    <div class="form-text">3–50 символов: латинские буквы, цифры, точка, дефис, подчёркивание.</div>
+                }
+                <span class="text-danger small" asp-validation-for="Form.UserName"></span>
+            </div>
+            <div class="col-lg-6">
+                <label class="form-label" asp-for="Form.DisplayName">Отображаемое имя</label>
+                <input class="form-control" asp-for="Form.DisplayName" />
+            </div>
+            <div class="col-lg-6">
+                <label class="form-label" asp-for="Form.Password">
+                    @(Model.IsEdit ? "Новый пароль" : "Пароль")
+                </label>
+                <input class="form-control" asp-for="Form.Password" type="password" autocomplete="new-password" />
+                <div class="form-text">
+                    @(Model.IsEdit ? "Оставьте пустым, чтобы не менять пароль." : "Минимум 8 символов.")
+                </div>
+                <span class="text-danger small" asp-validation-for="Form.Password"></span>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <div class="form-label fw-semibold">Роли</div>
+            <div class="d-flex flex-wrap gap-4">
+                @foreach (var role in AppRoles.All)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="Form.Roles" value="@role"
+                               id="role-@role" checked="@(Model.Form.Roles.Contains(role) ? "checked" : null)" />
+                        <label class="form-check-label" for="role-@role">@AppRoles.Label(role)</label>
+                    </div>
+                }
+            </div>
+            <div class="form-text">
+                Администратор — полный доступ, включая настройки и пользователей.
+                Маркетолог — создание и редактирование рассылок. Наблюдатель — только просмотр.
+            </div>
+        </div>
+    </section>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Сохранить</button>
+        <a class="btn btn-light" asp-controller="Users" asp-action="Index">Отмена</a>
+    </div>
+</form>
+
+
+
