@@ -1,4 +1,6 @@
-namespace EmailMarketing.Core;
+using EmailMarketing.Core;
+
+namespace EmailMarketing.Tests;
 
 public sealed class InMemorySegmentRepository
     : InMemoryRepositoryBase<Segment>, ISegmentRepository

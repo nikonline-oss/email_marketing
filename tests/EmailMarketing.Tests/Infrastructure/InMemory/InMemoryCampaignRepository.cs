@@ -1,4 +1,6 @@
-namespace EmailMarketing.Core;
+using EmailMarketing.Core;
+
+namespace EmailMarketing.Tests;
 
 public sealed class InMemoryCampaignRepository
     : InMemoryRepositoryBase<Campaign>, ICampaignRepository

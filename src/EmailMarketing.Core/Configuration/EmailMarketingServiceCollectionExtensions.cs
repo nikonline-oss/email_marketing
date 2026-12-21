@@ -35,20 +35,6 @@ public static class EmailMarketingServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddEmailMarketingInMemory(
-        this IServiceCollection services,
-        Action<EmailMarketingOptions>? configure = null)
-    {
-        services.AddEmailMarketingCore(configure);
-        services.TryAddSingleton<ICampaignRepository, InMemoryCampaignRepository>();
-        services.TryAddSingleton<IContactRepository, InMemoryContactRepository>();
-        services.TryAddSingleton<ISegmentRepository, InMemorySegmentRepository>();
-        services.TryAddSingleton<IEmailTemplateRepository, InMemoryTemplateRepository>();
-        services.TryAddSingleton<IMailingRepository, InMemoryMailingRepository>();
-        services.TryAddSingleton<IMailingRecipientRepository, InMemoryMailingRecipientRepository>();
-        return services;
-    }
-
     public static IServiceCollection AddEmailMarketingJsonSettings(
         this IServiceCollection services,
         string filePath)

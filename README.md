@@ -36,12 +36,12 @@ projects/email-marketing/
 │  │  ├─ Abstractions/       # интерфейсы репозиториев по агрегатам, IEmailSender
 │  │  ├─ Commands/           # команды сервисов
 │  │  ├─ Common/             # email-адреса, текстовые правила, токены
-│  │  ├─ Configuration/      # AddEmailMarketingCore / InMemory / JsonSettings
+│  │  ├─ Configuration/      # AddEmailMarketingCore / JsonSettings
 │  │  ├─ Errors/             # доменные исключения
 │  │  ├─ Messaging/          # EmailMessage и модели рендеринга
 │  │  ├─ Models/             # сущности и enum'ы
 │  │  ├─ Options/            # EmailMarketingOptions, SmtpOptions
-│  │  ├─ Repositories/       # RepositoryBase<T>, InMemoryRepositoryBase<T>, репозитории по агрегатам
+│  │  ├─ Repositories/       # RepositoryBase<T>, общие контракты хранения
 │  │  ├─ Services/           # сервисы, очередь, рендер, tracking
 │  │  ├─ Settings/           # менеджер и хранилища runtime-настроек
 │  │  ├─ Smtp/               # SMTP-отправка и pinning сертификата
@@ -82,7 +82,7 @@ projects/email-marketing/
 │  ├─ Persistence/           # EF Core тесты
 │  ├─ Smtp/                  # SMTP и сертификаты
 │  ├─ Settings/              # runtime-настройки
-│  └─ Infrastructure/        # тестовый harness и SMTP-сервер
+│  └─ Infrastructure/        # TestHarness, InMemory-репозитории, SMTP-сервер
 ├─ docs/screenshots/         # скриншоты веб-модуля
 ├─ render.yaml               # Render Blueprint: API + Web + PostgreSQL
 ├─ .dockerignore
@@ -94,11 +94,11 @@ projects/email-marketing/
 
 - **Core не зависит от ASP.NET Core и EF Core.** Он содержит модели, команды, интерфейсы, сервисы и фоновый воркер.
 - **HTTP API — тонкий слой.** Каждый ресурс лежит в своей папке `EmailMarketing.AspNetCore/<Resource>`: контракты и endpoint-класс. Главный `MapEmailMarketingApi` только собирает группы.
-- **Репозитории — по агрегатам и на наследовании.** Общий `RepositoryBase<TEntity>` задаёт CRUD-контракт. `InMemoryRepositoryBase<TEntity>` и `EntityFrameworkRepositoryBase<TEntity>` реализуют его для двух провайдеров, а конкретные репозитории (`InMemoryCampaignRepository`, `EntityFrameworkCampaignRepository` и т. д.) наследуют провайдерную базу и реализуют интерфейс своего агрегата. Partial-классов в проекте нет.
+- **Репозитории — по агрегатам и на наследовании.** Общий `RepositoryBase<TEntity>` задаёт CRUD-контракт. В продакшене его реализует `EntityFrameworkRepositoryBase<TEntity>` и конкретные EF-репозитории (`EntityFrameworkCampaignRepository` и т. д.). В тестовом проекте лежит `InMemoryRepositoryBase<TEntity>` и его наследники — тестовый double тех же агрегатных интерфейсов. Partial-классов в проекте нет.
 - **Веб-слой — ASP.NET Core MVC.** Контроллеры наследуют `EmailMarketingControllerBase` → `AuthorizedControllerBase` → `AppControllerBase`. ViewModel-и разделов наследуют `ViewModelBase`, а модели редактирования — `EditViewModelBase`. HTTP-клиент наследует `EmailMarketingApiClientBase`.
-- **Архитектура в целом — MVC с сервисным слоем** (его также называют многослойной/N-tier): `Controller → API client → API endpoint → Core service → repository → EF Core/in-memory`.
+- **Архитектура в целом — MVC с сервисным слоем** (его также называют многослойной/N-tier): `Controller → API client → API endpoint → Core service → repository → EF Core`. В тестах последний слой заменяется InMemory-реализациями тех же интерфейсов.
 - **Веб-модуль — отдельный клиент API.** Контроллеры вызывают `EmailMarketingApiClient` и не работают с БД и воркером напрямую.
-- **Поток запроса:** `endpoint → service → агрегатный репозиторий → EF Core/in-memory`. Фоновая отправка: `EmailMarketingBackgroundService → MailingDispatcher → MailingService/MailingValidator/EmailTemplateRenderer → IEmailSender`.
+- **Поток запроса:** `endpoint → service → агрегатный репозиторий → EF Core` (в тестах — InMemory). Фоновая отправка: `EmailMarketingBackgroundService → MailingDispatcher → MailingService/MailingValidator/EmailTemplateRenderer → IEmailSender`.
 - **Namespaces остались корневыми** (`EmailMarketing.Core`, `EmailMarketing.AspNetCore`, `EmailMarketing.EntityFrameworkCore`, `EmailMarketing.Web.*`), поэтому существующие интеграции и using-директивы не меняются. Папки отражают зону ответственности, а не ломают публичный API.
 - Каждый сервис зависит только от нужных ему агрегатных интерфейсов: например, `MailingService` получает `IMailingRepository`, `IMailingRecipientRepository` и `IEmailTemplateRepository`.
 
@@ -305,21 +305,7 @@ app.Run();
 
 `InitializeEmailMarketingDatabaseAsync` — помощник для примера и небольших установок. В продакшене используйте штатные миграции EF Core; метод вызывает `EnsureCreated`, а он не обновляет уже существующую схему.
 
-### 2. In-memory вариант
-
-Подходит для тестов, прототипов или случаев, когда хранилище будет заменено своим.
-
-```csharp
-builder.Services.AddEmailMarketingInMemory(options =>
-{
-    options.DefaultFromEmail = "noreply@example.com";
-    options.PublicBaseUrl = "https://example.com";
-});
-```
-
-In-memory хранилище не сохраняет данные между запусками.
-
-### 3. Без фонового воркера
+### 2. Без фонового воркера
 
 ```csharp
 builder.Services.AddEmailMarketingEntityFrameworkCore(
@@ -341,7 +327,7 @@ await dispatcher.ProcessDueAsync(cancellationToken);
 
 Это удобно для serverless, Hangfire, Quartz или собственного Windows-сервиса. `SendNowAsync` при этом только готовит очередь и переводит рассылку в `Sending`; реальную отправку делает ваш вызов `ProcessDueAsync`.
 
-### 4. Свои адаптеры
+### 3. Свои адаптеры
 
 - **Почтовый транспорт** — зарегистрируйте свой `IEmailSender` вместо стандартного `SmtpEmailSender`.
 - **Хранилище** — реализуйте агрегатные интерфейсы `ICampaignRepository`, `IContactRepository`, `ISegmentRepository`, `IEmailTemplateRepository`, `IMailingRepository` и `IMailingRecipientRepository` и не подключайте EF-пакет.
@@ -355,7 +341,7 @@ builder.Services.AddSingleton<IEmailSender, MyCompanyEmailSender>();
 builder.Services.AddEmailMarketingCore(options => { /* ... */ });
 ```
 
-### 5. Без HTTP
+### 4. Без HTTP
 
 HTTP-пакет необязателен. Можно работать напрямую с сервисами:
 
@@ -379,7 +365,7 @@ await mailingService.SendNowAsync(mailing.Id);
 await dispatcher.ProcessDueAsync();
 ```
 
-### 6. Авторизация HTTP API
+### 5. Авторизация HTTP API
 
 В API-примере административная группа защищена общим ключом `X-Api-Key` (проверка добавлена в `Program.cs`). В собственном хосте можно задать штатную политику:
 
@@ -392,7 +378,7 @@ builder.Services.AddEmailMarketingApi(options =>
 
 Публичные эндпоинты отписки, открытий и переходов остаются доступны без авторизации — их защищают случайные токены получателей, а click-редирект дополнительно подписывается HMAC. Ключ API и cookie-аутентификация веб-модуля — разные механизмы: ключ защищает backend, роли ограничивают действия пользователей в веб-интерфейсе.
 
-### 7. Глобальные настройки
+### 6. Глобальные настройки
 
 `AddEmailMarketingCore` регистрирует `EmailMarketingSettingsManager` и пустое хранилище настроек. Для хранения в JSON подключите файл и загрузите его при старте:
 
@@ -629,6 +615,7 @@ dotnet test
 - отмену во время доставки;
 - открытия, переходы по подписанным ссылкам и отписку;
 - EF Core и JSON-поля (unit-тесты репозитория используют SQLite in-memory);
+- сервисные сценарии через тестовые InMemory-репозитории (лежат в тестовом проекте);
 - регистрацию всех агрегатных репозиториев в DI;
 - реальную SMTP-отправку в тестовый SMTP-сервер на loopback;
 - runtime-настройки, общий объект опций и JSON-хранилище настроек;
@@ -642,7 +629,7 @@ dotnet test
 - В PostgreSQL даты хранятся как `timestamptz`. Npgsql принимает для этого типа только `DateTimeOffset` с нулевым смещением (UTC), поэтому `MailingService.ScheduleAsync` нормализует пользовательскую дату через `ToUniversalTime()`. Любой новый пользовательский `DateTimeOffset` перед записью тоже нужно приводить к UTC. Для SQLite-тестов репозитория используется сортируемый `long` через конвертер, включаемый только для SQLite-провайдера.
 - `PublicBaseUrl` должен указывать на внешне доступный адрес. Иначе ссылки отписки, открытий и переходов будут вести на `localhost`.
 - `SendNowAsync` асинхронен: без запущенного воркера рассылка останется в `Sending`. Это ожидаемое поведение для внешнего планировщика.
-- Если `AddEmailMarketingCore` используется напрямую, без `AddEmailMarketingInMemory`/`AddEmailMarketingEntityFrameworkCore`, нужно самостоятельно зарегистрировать все шесть агрегатных интерфейсов репозиториев.
+- Если `AddEmailMarketingCore` используется напрямую, без `AddEmailMarketingEntityFrameworkCore`, нужно самостоятельно зарегистрировать все шесть агрегатных интерфейсов репозиториев.
 - При регистрации собственного `IEmailSender` используйте `AddSingleton`/`AddScoped` до или после `AddEmailMarketingCore`; стандартная регистрация использует `TryAdd` и не перезапишет ваш адаптер.
 - API-пример намеренно не содержит CORS. Для SPA/внешнего фронта добавьте CORS и собственную авторизацию.
 - Веб-модуль — отдельный процесс: сначала запускайте `EmailMarketing.Api`, затем `EmailMarketing.Web`. Он не должен запускать собственный фоновый воркер или открывать PostgreSQL напрямую, иначе возможны дубли отправки.
@@ -652,4 +639,4 @@ dotnet test
 - На странице рассылки время в поле планирования трактуется в часовом поясе сервера, на котором запущен веб-модуль.
 - Ключ API должен совпадать в `appsettings.json` API и веб-модуля; при смене ключа перезапустите оба процесса.
 - Если удалить `App_Data/users.json`, при следующем запуске веб-модуля снова будут созданы демонстрационные пользователи с паролями по умолчанию.
-- Новый HTTP-ресурс добавляйте в папку `EmailMarketing.AspNetCore/<Resource>` парой «контракты + endpoints». Метод репозитория — в соответствующий агрегатный репозиторий (`InMemory...`/`EntityFramework...`) и его интерфейс, форму — в `EmailMarketing.Web/Models/Forms`, метод веб-клиента — в `EmailMarketingApiClient`, контроллер — в `EmailMarketing.Web/Controllers`, ViewModel — в `EmailMarketing.Web/ViewModels`. Namespaces оставлены корневыми, чтобы не ломать публичный API.
+- Новый HTTP-ресурс добавляйте в папку `EmailMarketing.AspNetCore/<Resource>` парой «контракты + endpoints». Метод репозитория — в соответствующий EF-репозиторий и его интерфейс (при необходимости — в тестовый InMemory-аналог), форму — в `EmailMarketing.Web/Models/Forms`, метод веб-клиента — в `EmailMarketingApiClient`, контроллер — в `EmailMarketing.Web/Controllers`, ViewModel — в `EmailMarketing.Web/ViewModels`. Namespaces оставлены корневыми, чтобы не ломать публичный API.

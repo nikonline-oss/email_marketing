@@ -1,4 +1,6 @@
-namespace EmailMarketing.Core;
+using EmailMarketing.Core;
+
+namespace EmailMarketing.Tests;
 
 public abstract class InMemoryRepositoryBase<TEntity> : RepositoryBase<TEntity>
     where TEntity : class, IEntity
