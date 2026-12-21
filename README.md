@@ -123,6 +123,9 @@ CREATE DATABASE email_marketing OWNER email_marketing;
 
 ```json
 {
+  "ConnectionStrings": {
+    "EmailMarketing": "Host=localhost;Port=5432;Database=email_marketing;Username=email_marketing;Password=change-me;SSL Mode=Disable"
+  },
   "EmailMarketing": {
     "ApiKey": "dev-api-key",
     "ClickTrackingSigningKey": "dev-click-signing-key"
