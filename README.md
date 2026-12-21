@@ -25,6 +25,7 @@
 - Редактируемые глобальные настройки: SMTP, отправитель, `PublicBaseUrl`, трекинг, согласие, лимиты очереди и фоновый воркер.
 - Защита административного API общим ключом `X-Api-Key`.
 - Точечное доверие самоподписанному SMTP-сертификату по его SHA-1 отпечатку.
+- Готовый новогодний HTML-шаблон письма с текстовой версией и превью — в `docs/email-templates/`.
 - 38 автотестов ядра, включая реальную отправку в тестовый SMTP-сервер на loopback. Веб-сценарии дополнительно проверены через HTTP и headless-браузер.
 
 ## Структура
@@ -78,6 +79,7 @@ projects/email-marketing/
 │  ├─ Settings/              # runtime-настройки
 │  └─ Infrastructure/        # TestHarness, InMemory-репозитории, SMTP-сервер
 ├─ docs/screenshots/         # скриншоты веб-модуля
+├─ docs/email-templates/     # готовые HTML/текстовые шаблоны писем
 ├─ render.yaml               # Render Blueprint: API + Web + PostgreSQL
 ├─ .dockerignore
 ├─ Directory.Build.props
