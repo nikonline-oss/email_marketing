@@ -1,4 +1,3 @@
-using EmailMarketing.Core;
 using Microsoft.EntityFrameworkCore;
 
 namespace EmailMarketing.EntityFrameworkCore;

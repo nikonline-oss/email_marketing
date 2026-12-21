@@ -1,5 +1,4 @@
 using System.Text.Json;
-using EmailMarketing.Core;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace EmailMarketing.EntityFrameworkCore;

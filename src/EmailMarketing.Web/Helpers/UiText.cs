@@ -53,16 +53,16 @@ public static class UiText
 
     public static string ConsentStatusLabel(ConsentStatus status) => status switch
     {
-        EmailMarketing.Core.ConsentStatus.Unknown => "Неизвестно",
-        EmailMarketing.Core.ConsentStatus.Confirmed => "Подтверждено",
-        EmailMarketing.Core.ConsentStatus.Declined => "Отклонено",
+        EmailMarketing.EntityFrameworkCore.ConsentStatus.Unknown => "Неизвестно",
+        EmailMarketing.EntityFrameworkCore.ConsentStatus.Confirmed => "Подтверждено",
+        EmailMarketing.EntityFrameworkCore.ConsentStatus.Declined => "Отклонено",
         _ => status.ToString()
     };
 
     public static string ConsentStatusClass(ConsentStatus status) => status switch
     {
-        EmailMarketing.Core.ConsentStatus.Confirmed => "status-sent",
-        EmailMarketing.Core.ConsentStatus.Declined => "status-failed",
+        EmailMarketing.EntityFrameworkCore.ConsentStatus.Confirmed => "status-sent",
+        EmailMarketing.EntityFrameworkCore.ConsentStatus.Declined => "status-failed",
         _ => "status-draft"
     };
 

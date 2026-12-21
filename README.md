@@ -33,15 +33,13 @@
 projects/email-marketing/
 ├─ src/
 │  ├─ EmailMarketing.Core/
-│  │  ├─ Abstractions/       # интерфейсы репозиториев по агрегатам, IEmailSender
+│  │  ├─ Abstractions/       # IEmailSender
 │  │  ├─ Commands/           # команды сервисов
 │  │  ├─ Common/             # email-адреса, текстовые правила, токены
-│  │  ├─ Configuration/      # AddEmailMarketingCore / JsonSettings
-│  │  ├─ Errors/             # доменные исключения
+│  │  ├─ Configuration/      # AddEmailMarketingCore / EF registration / JsonSettings
+│  │  ├─ Errors/             # EmailDeliveryException
 │  │  ├─ Messaging/          # EmailMessage и модели рендеринга
-│  │  ├─ Models/             # сущности и enum'ы
 │  │  ├─ Options/            # EmailMarketingOptions, SmtpOptions
-│  │  ├─ Repositories/       # RepositoryBase<T>, общие контракты хранения
 │  │  ├─ Services/           # сервисы, очередь, рендер, tracking
 │  │  ├─ Settings/           # менеджер и хранилища runtime-настроек
 │  │  ├─ Smtp/               # SMTP-отправка и pinning сертификата
@@ -59,10 +57,13 @@ projects/email-marketing/
 │  │  ├─ Errors/             # ProblemDetails
 │  │  └─ Options/            # EmailMarketingApiOptions
 │  ├─ EmailMarketing.EntityFrameworkCore/
+│  │  ├─ Abstractions/       # ICampaignRepository, IContactRepository, ...
 │  │  ├─ Configurations/     # IEntityTypeConfiguration и JSON-конвертеры
-│  │  ├─ Models/             # внутренние EF-сущности
-│  │  ├─ Repositories/       # EntityFrameworkRepositoryBase<T> и репозитории по агрегатам
-│  │  ├─ Configuration/      # регистрация EF Core
+│  │  ├─ Errors/             # EmailMarketingException, EmailMarketingErrorKind
+│  │  ├─ Models/             # сущности, enum'ы и SegmentMembership
+│  │  ├─ Repositories/       # RepositoryBase<T>, EntityFrameworkRepositoryBase<T> и EF-репозитории
+│  │  ├─ Services/           # SegmentMatcher
+│  │  ├─ Configuration/      # инициализация БД
 │  │  └─ EmailMarketingDbContext.cs
 │  ├─ EmailMarketing.Api/    # API-хост + Dockerfile
 │  └─ EmailMarketing.Web/    # MVC-админка + Dockerfile
@@ -92,14 +93,14 @@ projects/email-marketing/
 
 ### Как читать код
 
-- **Core не зависит от ASP.NET Core и EF Core.** Он содержит модели, команды, интерфейсы, сервисы и фоновый воркер.
+- **Направление зависимостей: API/Web → Core → EF.** Модели, enum'ы, интерфейсы репозиториев, исключения маркетинга и `SegmentMatcher` перенесены в `EmailMarketing.EntityFrameworkCore`. Core зависит от EF-проекта и содержит команды, сервисы, настройки, SMTP и фоновый воркер; от ASP.NET Core он по-прежнему не зависит. EF-проект на Core не ссылается.
 - **HTTP API — тонкий слой.** Каждый ресурс лежит в своей папке `EmailMarketing.AspNetCore/<Resource>`: контракты и endpoint-класс. Главный `MapEmailMarketingApi` только собирает группы.
-- **Репозитории — по агрегатам и на наследовании.** Общий `RepositoryBase<TEntity>` задаёт CRUD-контракт. В продакшене его реализует `EntityFrameworkRepositoryBase<TEntity>` и конкретные EF-репозитории (`EntityFrameworkCampaignRepository` и т. д.). В тестовом проекте лежит `InMemoryRepositoryBase<TEntity>` и его наследники — тестовый double тех же агрегатных интерфейсов. Partial-классов в проекте нет.
+- **Репозитории — по агрегатам и на наследовании.** Контракты и общий `RepositoryBase<TEntity>` лежат в EF-проекте. В продакшене его реализует `EntityFrameworkRepositoryBase<TEntity>` и конкретные EF-репозитории (`EntityFrameworkCampaignRepository` и т. д.). В тестовом проекте лежит `InMemoryRepositoryBase<TEntity>` и его наследники — тестовый double тех же агрегатных интерфейсов. Partial-классов в проекте нет.
 - **Веб-слой — ASP.NET Core MVC.** Контроллеры наследуют `EmailMarketingControllerBase` → `AuthorizedControllerBase` → `AppControllerBase`. ViewModel-и разделов наследуют `ViewModelBase`, а модели редактирования — `EditViewModelBase`. HTTP-клиент наследует `EmailMarketingApiClientBase`.
 - **Архитектура в целом — MVC с сервисным слоем** (его также называют многослойной/N-tier): `Controller → API client → API endpoint → Core service → repository → EF Core`. В тестах последний слой заменяется InMemory-реализациями тех же интерфейсов.
 - **Веб-модуль — отдельный клиент API.** Контроллеры вызывают `EmailMarketingApiClient` и не работают с БД и воркером напрямую.
 - **Поток запроса:** `endpoint → service → агрегатный репозиторий → EF Core` (в тестах — InMemory). Фоновая отправка: `EmailMarketingBackgroundService → MailingDispatcher → MailingService/MailingValidator/EmailTemplateRenderer → IEmailSender`.
-- **Namespaces остались корневыми** (`EmailMarketing.Core`, `EmailMarketing.AspNetCore`, `EmailMarketing.EntityFrameworkCore`, `EmailMarketing.Web.*`), поэтому существующие интеграции и using-директивы не меняются. Папки отражают зону ответственности, а не ломают публичный API.
+- **Namespaces корневые, но модели теперь в `EmailMarketing.EntityFrameworkCore`.** Сервисы и настройки остаются в `EmailMarketing.Core`, API-контракты — в `EmailMarketing.AspNetCore`, представления — в `EmailMarketing.Web.*`. Потребителям моделей нужен `using EmailMarketing.EntityFrameworkCore;`.
 - Каждый сервис зависит только от нужных ему агрегатных интерфейсов: например, `MailingService` получает `IMailingRepository`, `IMailingRecipientRepository` и `IEmailTemplateRepository`.
 
 ## Быстрый запуск примера
@@ -330,7 +331,7 @@ await dispatcher.ProcessDueAsync(cancellationToken);
 ### 3. Свои адаптеры
 
 - **Почтовый транспорт** — зарегистрируйте свой `IEmailSender` вместо стандартного `SmtpEmailSender`.
-- **Хранилище** — реализуйте агрегатные интерфейсы `ICampaignRepository`, `IContactRepository`, `ISegmentRepository`, `IEmailTemplateRepository`, `IMailingRepository` и `IMailingRecipientRepository` и не подключайте EF-пакет.
+- **Хранилище** — реализуйте агрегатные интерфейсы из `EmailMarketing.EntityFrameworkCore`: `ICampaignRepository`, `IContactRepository`, `ISegmentRepository`, `IEmailTemplateRepository`, `IMailingRepository` и `IMailingRecipientRepository`.
 - **Проверка сегментов** — динамические сегменты сейчас фильтруются по атрибутам контакта. Для запросов к внешней CRM оберните её в свой `ISegmentRepository.ResolveSegmentContactsAsync`.
 - **Формулы и шаблоны** — текущий движок простой: токены `{{...}}` и автофутер. Если нужен свой движок, сформируйте итоговый `EmailMessage` самостоятельно и отправьте через `IEmailSender`.
 
@@ -615,6 +616,7 @@ dotnet test
 - отмену во время доставки;
 - открытия, переходы по подписанным ссылкам и отписку;
 - EF Core и JSON-поля (unit-тесты репозитория используют SQLite in-memory);
+- модели, enum'ы и контракты репозиториев из `EmailMarketing.EntityFrameworkCore`;
 - сервисные сценарии через тестовые InMemory-репозитории (лежат в тестовом проекте);
 - регистрацию всех агрегатных репозиториев в DI;
 - реальную SMTP-отправку в тестовый SMTP-сервер на loopback;
@@ -625,6 +627,11 @@ dotnet test
 
 ## Инструкция / грабли
 
+- Модели, enum'ы, контракты репозиториев, `EmailMarketingException`/`EmailMarketingErrorKind` и `SegmentMatcher` лежат в `EmailMarketing.EntityFrameworkCore`, а не в Core. Направление зависимостей: `API/Web → Core → EF`; EF-проект на Core ссылаться не должен. Не добавляйте `using EmailMarketing.Core;` в файлы EF-проекта.
+- Регистрация EF Core перенесена в Core (`EmailMarketingEntityFrameworkCoreServiceCollectionExtensions`), потому что ей нужны `EmailMarketingOptions` и `AddEmailMarketingCore`. В EF-проекте остался только `InitializeEmailMarketingDatabaseAsync`.
+- Namespace моделей — `EmailMarketing.EntityFrameworkCore`. В Core, AspNetCore, Web и тестах он подключён через `GlobalUsings.cs`; в Razor-представлениях — через `_ViewImports.cshtml`. Полностью квалифицированные ссылки вида `EmailMarketing.Core.Campaign` больше не компилируются.
+- После переноса типов между проектами обязательно запускайте `dotnet clean` перед `dotnet build`. Инкрементальная сборка может использовать старые `bin`/`obj` и показать успешный результат, хотя чистый проект не собирается.
+- Версии `Microsoft.Extensions.*` в Core должны быть не ниже версий, которые приходят через EF Core (сейчас 10.0.15), иначе restore падает с NU1605.
 - `EnsureCreated` создаёт схему PostgreSQL только в пустой базе и не меняет существующую. Для будущих изменений модели переходите на EF Core-миграции; текущая схема уже содержит `ClickedAt`/`ClickCount`. Старая SQLite-база из ранних версий больше не используется.
 - В PostgreSQL даты хранятся как `timestamptz`. Npgsql принимает для этого типа только `DateTimeOffset` с нулевым смещением (UTC), поэтому `MailingService.ScheduleAsync` нормализует пользовательскую дату через `ToUniversalTime()`. Любой новый пользовательский `DateTimeOffset` перед записью тоже нужно приводить к UTC. Для SQLite-тестов репозитория используется сортируемый `long` через конвертер, включаемый только для SQLite-провайдера.
 - `PublicBaseUrl` должен указывать на внешне доступный адрес. Иначе ссылки отписки, открытий и переходов будут вести на `localhost`.
@@ -639,4 +646,4 @@ dotnet test
 - На странице рассылки время в поле планирования трактуется в часовом поясе сервера, на котором запущен веб-модуль.
 - Ключ API должен совпадать в `appsettings.json` API и веб-модуля; при смене ключа перезапустите оба процесса.
 - Если удалить `App_Data/users.json`, при следующем запуске веб-модуля снова будут созданы демонстрационные пользователи с паролями по умолчанию.
-- Новый HTTP-ресурс добавляйте в папку `EmailMarketing.AspNetCore/<Resource>` парой «контракты + endpoints». Метод репозитория — в соответствующий EF-репозиторий и его интерфейс (при необходимости — в тестовый InMemory-аналог), форму — в `EmailMarketing.Web/Models/Forms`, метод веб-клиента — в `EmailMarketingApiClient`, контроллер — в `EmailMarketing.Web/Controllers`, ViewModel — в `EmailMarketing.Web/ViewModels`. Namespaces оставлены корневыми, чтобы не ломать публичный API.
+- Новый HTTP-ресурс добавляйте в папку `EmailMarketing.AspNetCore/<Resource>` парой «контракты + endpoints». Метод репозитория — в соответствующий EF-репозиторий и его интерфейс (при необходимости — в тестовый InMemory-аналог), форму — в `EmailMarketing.Web/Models/Forms`, метод веб-клиента — в `EmailMarketingApiClient`, контроллер — в `EmailMarketing.Web/Controllers`, ViewModel — в `EmailMarketing.Web/ViewModels`. Namespaces остались корневыми, но модели и контракты репозиториев теперь находятся в `EmailMarketing.EntityFrameworkCore`.

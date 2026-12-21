@@ -1,4 +1,4 @@
-@model EmailMarketing.Core.MailingStatistics
+@model EmailMarketing.EntityFrameworkCore.MailingStatistics
 @{
     var deliveryRate = UiText.Percent(Model.Sent, Model.Total);
     var openRate = UiText.Percent(Model.Opened, Model.Sent);
