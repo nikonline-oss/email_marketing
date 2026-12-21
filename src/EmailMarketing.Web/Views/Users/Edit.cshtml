@@ -1,4 +1,4 @@
-﻿@model UserEditViewModel
+@model UserEditViewModel
 @{
     ViewData["Title"] = Model.IsEdit ? "Пользователь" : "Новый пользователь";
 }
@@ -20,7 +20,7 @@
                 <label class="form-label" asp-for="Form.UserName">Логин</label>
                 @if (Model.IsEdit)
                 {
-                    <input class="form-control" value="@Model.Form.UserName" readonly />
+                    <input class="form-control" id="Form_UserName" value="@Model.Form.UserName" readonly />
                     <div class="form-text">Логин нельзя изменить после создания.</div>
                 }
                 else

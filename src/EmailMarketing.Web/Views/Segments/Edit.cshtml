@@ -1,4 +1,4 @@
-﻿@model SegmentEditViewModel
+@model SegmentEditViewModel
 @{
     ViewData["Title"] = Model.IsEdit ? "Сегмент" : "Новый сегмент";
     var operators = Enum.GetValues<SegmentRuleOperator>();
@@ -30,14 +30,14 @@
             <div class="col-md-5">
                 @if (Model.IsEdit)
                 {
-                    <label class="form-label">Тип</label>
+                    <div class="form-label fw-semibold">Тип</div>
                     <div class="form-control-plaintext">@UiText.SegmentKindLabel(Model.Form.Kind)</div>
                     <input id="segment-kind" type="hidden" asp-for="Form.Kind" />
                     <div class="form-text">Тип сегмента нельзя изменить после создания.</div>
                 }
                 else
                 {
-                    <label class="form-label" asp-for="Form.Kind">Тип</label>
+                    <label class="form-label" for="segment-kind">Тип</label>
                     <select id="segment-kind" class="form-select" asp-for="Form.Kind">
                         <option value="Static">Статический — ручной список</option>
                         <option value="Dynamic">Динамический — правила</option>

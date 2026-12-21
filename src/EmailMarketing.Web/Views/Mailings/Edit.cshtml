@@ -1,4 +1,4 @@
-﻿@model MailingEditViewModel
+@model MailingEditViewModel
 @{
     ViewData["Title"] = Model.IsEdit ? "Редактирование рассылки" : "Новая рассылка";
 }
@@ -157,11 +157,13 @@
                                     <td>
                                         <input class="form-check-input" type="checkbox" id="@includeId"
                                                name="Form.IncludeSegmentIds" value="@segment.Id"
+                                               aria-label="Включить сегмент @segment.Name"
                                                checked="@(Model.Form.IncludeSegmentIds.Contains(segment.Id) ? "checked" : null)" />
                                     </td>
                                     <td>
                                         <input class="form-check-input" type="checkbox" id="@excludeId"
                                                name="Form.ExcludeSegmentIds" value="@segment.Id"
+                                               aria-label="Исключить сегмент @segment.Name"
                                                checked="@(Model.Form.ExcludeSegmentIds.Contains(segment.Id) ? "checked" : null)" />
                                     </td>
                                 </tr>
