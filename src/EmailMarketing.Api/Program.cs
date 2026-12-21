@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using EmailMarketing.AspNetCore;
 using EmailMarketing.Core;
-using EmailMarketing.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
