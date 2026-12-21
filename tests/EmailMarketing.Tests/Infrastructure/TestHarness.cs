@@ -65,15 +65,24 @@ internal sealed class TestHarness
         configure?.Invoke(Options);
 
         Time = new TestTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
-        Repository = new InMemoryEmailMarketingRepository();
         Sender = new FakeEmailSender();
         var options = Microsoft.Extensions.Options.Options.Create(Options);
         var tokenGenerator = new EmailTokenGenerator();
         var renderer = new EmailTemplateRenderer(options);
-        var validator = new MailingValidator(Repository, options);
+
+        var campaigns = new InMemoryCampaignRepository();
+        var contacts = new InMemoryContactRepository();
+        var segments = new InMemorySegmentRepository(contacts);
+        var templates = new InMemoryTemplateRepository();
+        var mailings = new InMemoryMailingRepository();
+        var recipients = new InMemoryMailingRecipientRepository();
+        var validator = new MailingValidator(campaigns, segments, options);
 
         Dispatcher = new MailingDispatcher(
-            Repository,
+            mailings,
+            recipients,
+            contacts,
+            segments,
             options,
             Time,
             validator,
@@ -82,13 +91,15 @@ internal sealed class TestHarness
             Sender,
             NullLogger<MailingDispatcher>.Instance);
 
-        Campaigns = new CampaignService(Repository, Time);
-        Contacts = new ContactService(Repository, Time);
-        Segments = new SegmentService(Repository, Time);
-        Templates = new TemplateService(Repository, Time);
-        Tracking = new EmailTrackingService(Repository, Time);
+        Campaigns = new CampaignService(campaigns, Time);
+        Contacts = new ContactService(contacts, Time);
+        Segments = new SegmentService(segments, contacts, Time);
+        Templates = new TemplateService(templates, Time);
+        Tracking = new EmailTrackingService(recipients, contacts, Time);
         MailingService = new MailingService(
-            Repository,
+            mailings,
+            recipients,
+            templates,
             options,
             Time,
             Campaigns,
@@ -102,8 +113,6 @@ internal sealed class TestHarness
     public EmailMarketingOptions Options { get; }
 
     public TestTimeProvider Time { get; }
-
-    public InMemoryEmailMarketingRepository Repository { get; }
 
     public FakeEmailSender Sender { get; }
 

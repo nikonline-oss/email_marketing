@@ -4,7 +4,9 @@ namespace EmailMarketing.Core;
 
 public sealed class MailingService
 {
-    private readonly IEmailMarketingRepository _repository;
+    private readonly IMailingRepository _mailings;
+    private readonly IMailingRecipientRepository _recipients;
+    private readonly IEmailTemplateRepository _templates;
     private readonly EmailMarketingOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly CampaignService _campaignService;
@@ -15,7 +17,9 @@ public sealed class MailingService
     private readonly EmailTokenGenerator _tokenGenerator;
 
     public MailingService(
-        IEmailMarketingRepository repository,
+        IMailingRepository mailings,
+        IMailingRecipientRepository recipients,
+        IEmailTemplateRepository templates,
         IOptions<EmailMarketingOptions> options,
         TimeProvider timeProvider,
         CampaignService campaignService,
@@ -25,7 +29,9 @@ public sealed class MailingService
         IEmailSender emailSender,
         EmailTokenGenerator tokenGenerator)
     {
-        _repository = repository;
+        _mailings = mailings;
+        _recipients = recipients;
+        _templates = templates;
         _options = options.Value;
         _timeProvider = timeProvider;
         _campaignService = campaignService;
@@ -43,7 +49,7 @@ public sealed class MailingService
         EmailTemplate? template = null;
         if (command.TemplateId is not null)
         {
-            template = await _repository.GetTemplateAsync(command.TemplateId.Value, cancellationToken)
+            template = await _templates.GetTemplateAsync(command.TemplateId.Value, cancellationToken)
                 ?? throw EmailMarketingException.NotFound($"Template '{command.TemplateId}' was not found.");
         }
 
@@ -69,7 +75,7 @@ public sealed class MailingService
         };
 
         await _validator.ValidateDraftAsync(mailing, cancellationToken);
-        await _repository.AddMailingAsync(mailing, cancellationToken);
+        await _mailings.AddMailingAsync(mailing, cancellationToken);
         return mailing;
     }
 
@@ -99,18 +105,18 @@ public sealed class MailingService
         mailing.UpdatedAt = now;
 
         await _validator.ValidateDraftAsync(mailing, cancellationToken);
-        await _repository.UpdateMailingAsync(mailing, cancellationToken);
+        await _mailings.UpdateMailingAsync(mailing, cancellationToken);
         return mailing;
     }
 
     public Task<IReadOnlyList<Mailing>> ListAsync(
         Guid? campaignId = null,
         CancellationToken cancellationToken = default) =>
-        _repository.ListMailingsAsync(campaignId, cancellationToken);
+        _mailings.ListMailingsAsync(campaignId, cancellationToken);
 
     public async Task<Mailing> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await _repository.GetMailingAsync(id, cancellationToken)
+        return await _mailings.GetMailingAsync(id, cancellationToken)
             ?? throw EmailMarketingException.NotFound($"Mailing '{id}' was not found.");
     }
 
@@ -143,7 +149,7 @@ public sealed class MailingService
         mailing.CompletedAt = null;
         mailing.LastError = null;
         mailing.UpdatedAt = now;
-        await _repository.UpdateMailingAsync(mailing, cancellationToken);
+        await _mailings.UpdateMailingAsync(mailing, cancellationToken);
         return mailing;
     }
 
@@ -206,7 +212,7 @@ public sealed class MailingService
                 $"Only a mailing in Sending status can be paused. Current status: {mailing.Status}.");
         }
 
-        var changed = await _repository.TrySetMailingStatusAsync(
+        var changed = await _mailings.TrySetMailingStatusAsync(
             id,
             MailingStatus.Sending,
             MailingStatus.Paused,
@@ -231,7 +237,7 @@ public sealed class MailingService
                 $"Only a paused mailing can be resumed. Current status: {mailing.Status}.");
         }
 
-        var changed = await _repository.TrySetMailingStatusAsync(
+        var changed = await _mailings.TrySetMailingStatusAsync(
             id,
             MailingStatus.Paused,
             MailingStatus.Sending,
@@ -258,7 +264,7 @@ public sealed class MailingService
 
         var previousStatus = mailing.Status;
         var now = _timeProvider.GetUtcNow();
-        var changed = await _repository.TrySetMailingStatusAsync(
+        var changed = await _mailings.TrySetMailingStatusAsync(
             id,
             previousStatus,
             MailingStatus.Cancelled,
@@ -273,7 +279,7 @@ public sealed class MailingService
 
         if (previousStatus is MailingStatus.Sending or MailingStatus.Paused)
         {
-            var recipients = await _repository.ListRecipientsAsync(id, cancellationToken);
+            var recipients = await _recipients.ListRecipientsAsync(id, cancellationToken);
             var pending = recipients.Where(item => item.Status == RecipientStatus.Pending).ToList();
 
             foreach (var recipient in pending)
@@ -286,7 +292,7 @@ public sealed class MailingService
 
             if (pending.Count > 0)
             {
-                await _repository.UpdateRecipientsAsync(pending, cancellationToken);
+                await _recipients.UpdateRecipientsAsync(pending, cancellationToken);
             }
         }
 
@@ -298,7 +304,7 @@ public sealed class MailingService
         CancellationToken cancellationToken = default)
     {
         _ = await GetAsync(id, cancellationToken);
-        var recipients = await _repository.ListRecipientsAsync(id, cancellationToken);
+        var recipients = await _recipients.ListRecipientsAsync(id, cancellationToken);
 
         return new MailingStatistics(
             recipients.Count,
@@ -317,7 +323,7 @@ public sealed class MailingService
         CancellationToken cancellationToken = default)
     {
         _ = await GetAsync(id, cancellationToken);
-        return await _repository.ListRecipientsAsync(id, cancellationToken);
+        return await _recipients.ListRecipientsAsync(id, cancellationToken);
     }
 
     private static List<MailingSegment> BuildSegments(IReadOnlyList<MailingSegmentCommand>? segments)

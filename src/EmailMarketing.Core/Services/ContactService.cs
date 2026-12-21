@@ -2,12 +2,12 @@ namespace EmailMarketing.Core;
 
 public sealed class ContactService
 {
-    private readonly IEmailMarketingRepository _repository;
+    private readonly IContactRepository _contacts;
     private readonly TimeProvider _timeProvider;
 
-    public ContactService(IEmailMarketingRepository repository, TimeProvider timeProvider)
+    public ContactService(IContactRepository contacts, TimeProvider timeProvider)
     {
-        _repository = repository;
+        _contacts = contacts;
         _timeProvider = timeProvider;
     }
 
@@ -20,7 +20,7 @@ public sealed class ContactService
     {
         var normalizedEmail = EmailAddressHelper.Normalize(email);
 
-        if (await _repository.GetContactByEmailAsync(normalizedEmail, cancellationToken) is not null)
+        if (await _contacts.GetContactByEmailAsync(normalizedEmail, cancellationToken) is not null)
         {
             throw EmailMarketingException.Conflict($"Contact '{normalizedEmail}' already exists.");
         }
@@ -36,16 +36,16 @@ public sealed class ContactService
             UpdatedAt = now
         };
 
-        await _repository.AddContactAsync(contact, cancellationToken);
+        await _contacts.AddContactAsync(contact, cancellationToken);
         return contact;
     }
 
     public Task<IReadOnlyList<Contact>> ListAsync(CancellationToken cancellationToken = default) =>
-        _repository.ListContactsAsync(cancellationToken);
+        _contacts.ListContactsAsync(cancellationToken);
 
     public async Task<Contact> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await _repository.GetContactAsync(id, cancellationToken)
+        return await _contacts.GetContactAsync(id, cancellationToken)
             ?? throw EmailMarketingException.NotFound($"Contact '{id}' was not found.");
     }
 
@@ -61,7 +61,7 @@ public sealed class ContactService
     {
         var contact = await GetAsync(id, cancellationToken);
         var normalizedEmail = EmailAddressHelper.Normalize(email);
-        var duplicate = await _repository.GetContactByEmailAsync(normalizedEmail, cancellationToken);
+        var duplicate = await _contacts.GetContactByEmailAsync(normalizedEmail, cancellationToken);
 
         if (duplicate is not null && duplicate.Id != id)
         {
@@ -76,7 +76,7 @@ public sealed class ContactService
         contact.ConsentStatus = consentStatus;
         contact.UpdatedAt = _timeProvider.GetUtcNow();
 
-        await _repository.UpdateContactAsync(contact, cancellationToken);
+        await _contacts.UpdateContactAsync(contact, cancellationToken);
         return contact;
     }
 

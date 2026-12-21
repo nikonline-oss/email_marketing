@@ -3,8 +3,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EmailMarketing.EntityFrameworkCore;
 
-public sealed partial class EntityFrameworkEmailMarketingRepository
+public sealed class EntityFrameworkMailingRecipientRepository
+    : EntityFrameworkRepositoryBase<MailingRecipient>, IMailingRecipientRepository
 {
+    public EntityFrameworkMailingRecipientRepository(EmailMarketingDbContext db)
+        : base(db)
+    {
+    }
+
     public async Task AddRecipientsAsync(
         Guid mailingId,
         IReadOnlyCollection<MailingRecipient> recipients,
@@ -13,12 +19,12 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
         var emails = recipients.Select(item => item.Email).ToArray();
         var tokens = recipients.Select(item => item.PublicToken).ToArray();
 
-        var existingEmails = await _db.MailingRecipients
+        var existingEmails = await Items
             .Where(item => item.MailingId == mailingId && emails.Contains(item.Email))
             .Select(item => item.Email)
             .ToListAsync(cancellationToken);
 
-        var existingTokens = await _db.MailingRecipients
+        var existingTokens = await Items
             .Where(item => tokens.Contains(item.PublicToken))
             .Select(item => item.PublicToken)
             .ToListAsync(cancellationToken);
@@ -34,7 +40,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
                 continue;
             }
 
-            _db.MailingRecipients.Add(recipient);
+            Items.Add(recipient);
         }
 
         await SaveChangesAsync(cancellationToken);
@@ -44,7 +50,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
         Guid mailingId,
         CancellationToken cancellationToken = default)
     {
-        return await _db.MailingRecipients
+        return await Items
             .AsNoTracking()
             .Where(item => item.MailingId == mailingId)
             .OrderBy(item => item.Email)
@@ -57,7 +63,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
         int limit,
         CancellationToken cancellationToken = default)
     {
-        return await _db.MailingRecipients
+        return await Items
             .AsNoTracking()
             .Where(item =>
                 item.MailingId == mailingId &&
@@ -72,21 +78,18 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
     public Task<MailingRecipient?> GetRecipientByTokenAsync(
         string token,
         CancellationToken cancellationToken = default) =>
-        _db.MailingRecipients.AsNoTracking().FirstOrDefaultAsync(item => item.PublicToken == token, cancellationToken);
+        Items.AsNoTracking().FirstOrDefaultAsync(item => item.PublicToken == token, cancellationToken);
 
-    public async Task UpdateRecipientAsync(
+    public Task UpdateRecipientAsync(
         MailingRecipient recipient,
-        CancellationToken cancellationToken = default)
-    {
-        _db.MailingRecipients.Update(recipient);
-        await SaveChangesAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        UpdateAsync(recipient, cancellationToken);
 
     public async Task UpdateRecipientsAsync(
         IEnumerable<MailingRecipient> recipients,
         CancellationToken cancellationToken = default)
     {
-        _db.MailingRecipients.UpdateRange(recipients);
+        Items.UpdateRange(recipients);
         await SaveChangesAsync(cancellationToken);
     }
 }

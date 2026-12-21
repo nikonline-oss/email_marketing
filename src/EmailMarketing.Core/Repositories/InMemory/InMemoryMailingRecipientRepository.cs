@@ -1,22 +1,23 @@
 namespace EmailMarketing.Core;
 
-public sealed partial class InMemoryEmailMarketingRepository
+public sealed class InMemoryMailingRecipientRepository
+    : InMemoryRepositoryBase<MailingRecipient>, IMailingRecipientRepository
 {
     public Task AddRecipientsAsync(
         Guid mailingId,
         IReadOnlyCollection<MailingRecipient> recipients,
         CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
             var existingEmails = new HashSet<string>(
-                _recipients.Values
+                Items.Values
                     .Where(item => item.MailingId == mailingId)
                     .Select(item => item.Email),
                 StringComparer.OrdinalIgnoreCase);
 
             var existingTokens = new HashSet<string>(
-                _recipients.Values.Select(item => item.PublicToken),
+                Items.Values.Select(item => item.PublicToken),
                 StringComparer.Ordinal);
 
             foreach (var recipient in recipients)
@@ -27,7 +28,7 @@ public sealed partial class InMemoryEmailMarketingRepository
                 }
 
                 recipient.MailingId = mailingId;
-                _recipients[recipient.Id] = recipient;
+                Items[recipient.Id] = recipient;
             }
         }
 
@@ -38,9 +39,9 @@ public sealed partial class InMemoryEmailMarketingRepository
         Guid mailingId,
         CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
-            IReadOnlyList<MailingRecipient> result = _recipients.Values
+            IReadOnlyList<MailingRecipient> result = Items.Values
                 .Where(item => item.MailingId == mailingId)
                 .OrderBy(item => item.Email, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -54,9 +55,9 @@ public sealed partial class InMemoryEmailMarketingRepository
         int limit,
         CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
-            IReadOnlyList<MailingRecipient> result = _recipients.Values
+            IReadOnlyList<MailingRecipient> result = Items.Values
                 .Where(item =>
                     item.MailingId == mailingId &&
                     item.Status == RecipientStatus.Pending &&
@@ -73,33 +74,28 @@ public sealed partial class InMemoryEmailMarketingRepository
         string token,
         CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
-            var recipient = _recipients.Values.FirstOrDefault(item =>
+            var recipient = Items.Values.FirstOrDefault(item =>
                 string.Equals(item.PublicToken, token, StringComparison.Ordinal));
             return Task.FromResult(recipient);
         }
     }
 
-    public Task UpdateRecipientAsync(MailingRecipient recipient, CancellationToken cancellationToken = default)
-    {
-        lock (_sync)
-        {
-            _recipients[recipient.Id] = recipient;
-        }
-
-        return Task.CompletedTask;
-    }
+    public Task UpdateRecipientAsync(
+        MailingRecipient recipient,
+        CancellationToken cancellationToken = default) =>
+        UpdateAsync(recipient, cancellationToken);
 
     public Task UpdateRecipientsAsync(
         IEnumerable<MailingRecipient> recipients,
         CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
             foreach (var recipient in recipients)
             {
-                _recipients[recipient.Id] = recipient;
+                Items[recipient.Id] = recipient;
             }
         }
 

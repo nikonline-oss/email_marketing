@@ -1,23 +1,18 @@
 namespace EmailMarketing.Core;
 
-public sealed partial class InMemoryEmailMarketingRepository
+public sealed class InMemoryMailingRepository
+    : InMemoryRepositoryBase<Mailing>, IMailingRepository
 {
-    public Task<Mailing?> GetMailingAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        lock (_sync)
-        {
-            _mailings.TryGetValue(id, out var mailing);
-            return Task.FromResult(mailing);
-        }
-    }
+    public Task<Mailing?> GetMailingAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetByIdAsync(id, cancellationToken);
 
     public Task<IReadOnlyList<Mailing>> ListMailingsAsync(
         Guid? campaignId = null,
         CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
-            IReadOnlyList<Mailing> result = _mailings.Values
+            IReadOnlyList<Mailing> result = Items.Values
                 .Where(item => campaignId is null || item.CampaignId == campaignId)
                 .OrderByDescending(item => item.CreatedAt)
                 .ToList();
@@ -25,33 +20,19 @@ public sealed partial class InMemoryEmailMarketingRepository
         }
     }
 
-    public Task AddMailingAsync(Mailing mailing, CancellationToken cancellationToken = default)
-    {
-        lock (_sync)
-        {
-            _mailings[mailing.Id] = mailing;
-        }
+    public Task AddMailingAsync(Mailing mailing, CancellationToken cancellationToken = default) =>
+        AddAsync(mailing, cancellationToken);
 
-        return Task.CompletedTask;
-    }
-
-    public Task UpdateMailingAsync(Mailing mailing, CancellationToken cancellationToken = default)
-    {
-        lock (_sync)
-        {
-            _mailings[mailing.Id] = mailing;
-        }
-
-        return Task.CompletedTask;
-    }
+    public Task UpdateMailingAsync(Mailing mailing, CancellationToken cancellationToken = default) =>
+        UpdateAsync(mailing, cancellationToken);
 
     public Task<IReadOnlyList<Mailing>> GetDueMailingsAsync(
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
-            IReadOnlyList<Mailing> result = _mailings.Values
+            IReadOnlyList<Mailing> result = Items.Values
                 .Where(item =>
                     item.Status == MailingStatus.Scheduled &&
                     item.ScheduledAt is not null &&
@@ -62,11 +43,12 @@ public sealed partial class InMemoryEmailMarketingRepository
         }
     }
 
-    public Task<IReadOnlyList<Mailing>> GetSendingMailingsAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Mailing>> GetSendingMailingsAsync(
+        CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
-            IReadOnlyList<Mailing> result = _mailings.Values
+            IReadOnlyList<Mailing> result = Items.Values
                 .Where(item => item.Status == MailingStatus.Sending)
                 .OrderBy(item => item.CreatedAt)
                 .ToList();
@@ -79,9 +61,9 @@ public sealed partial class InMemoryEmailMarketingRepository
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
-            if (!_mailings.TryGetValue(mailingId, out var mailing))
+            if (!Items.TryGetValue(mailingId, out var mailing))
             {
                 return Task.FromResult(false);
             }
@@ -106,9 +88,9 @@ public sealed partial class InMemoryEmailMarketingRepository
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        lock (_sync)
+        lock (Sync)
         {
-            if (!_mailings.TryGetValue(mailingId, out var mailing) || mailing.Status != expectedStatus)
+            if (!Items.TryGetValue(mailingId, out var mailing) || mailing.Status != expectedStatus)
             {
                 return Task.FromResult(false);
             }

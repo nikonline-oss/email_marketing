@@ -3,16 +3,22 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EmailMarketing.EntityFrameworkCore;
 
-public sealed partial class EntityFrameworkEmailMarketingRepository
+public sealed class EntityFrameworkMailingRepository
+    : EntityFrameworkRepositoryBase<Mailing>, IMailingRepository
 {
+    public EntityFrameworkMailingRepository(EmailMarketingDbContext db)
+        : base(db)
+    {
+    }
+
     public Task<Mailing?> GetMailingAsync(Guid id, CancellationToken cancellationToken = default) =>
-        _db.Mailings.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        GetByIdAsync(id, cancellationToken);
 
     public async Task<IReadOnlyList<Mailing>> ListMailingsAsync(
         Guid? campaignId = null,
         CancellationToken cancellationToken = default)
     {
-        var query = _db.Mailings.AsNoTracking().AsQueryable();
+        var query = Items.AsNoTracking().AsQueryable();
         if (campaignId is not null)
         {
             query = query.Where(item => item.CampaignId == campaignId);
@@ -23,23 +29,17 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task AddMailingAsync(Mailing mailing, CancellationToken cancellationToken = default)
-    {
-        _db.Mailings.Add(mailing);
-        await SaveChangesAsync(cancellationToken);
-    }
+    public Task AddMailingAsync(Mailing mailing, CancellationToken cancellationToken = default) =>
+        AddAsync(mailing, cancellationToken);
 
-    public async Task UpdateMailingAsync(Mailing mailing, CancellationToken cancellationToken = default)
-    {
-        _db.Mailings.Update(mailing);
-        await SaveChangesAsync(cancellationToken);
-    }
+    public Task UpdateMailingAsync(Mailing mailing, CancellationToken cancellationToken = default) =>
+        UpdateAsync(mailing, cancellationToken);
 
     public async Task<IReadOnlyList<Mailing>> GetDueMailingsAsync(
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        return await _db.Mailings
+        return await Items
             .AsNoTracking()
             .Where(item =>
                 item.Status == MailingStatus.Scheduled &&
@@ -49,9 +49,10 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Mailing>> GetSendingMailingsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Mailing>> GetSendingMailingsAsync(
+        CancellationToken cancellationToken = default)
     {
-        return await _db.Mailings
+        return await Items
             .AsNoTracking()
             .Where(item => item.Status == MailingStatus.Sending)
             .OrderBy(item => item.CreatedAt)
@@ -63,7 +64,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        var affected = await _db.Mailings
+        var affected = await Items
             .Where(item =>
                 item.Id == mailingId &&
                 (item.Status == MailingStatus.Draft || item.Status == MailingStatus.Scheduled))
@@ -74,7 +75,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
                     .SetProperty(item => item.UpdatedAt, now),
                 cancellationToken);
 
-        _db.ChangeTracker.Clear();
+        Db.ChangeTracker.Clear();
         return affected > 0;
     }
 
@@ -90,7 +91,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
             ? now
             : null;
 
-        var affected = await _db.Mailings
+        var affected = await Items
             .Where(item => item.Id == mailingId && item.Status == expectedStatus)
             .ExecuteUpdateAsync(
                 setters => setters
@@ -100,7 +101,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
                     .SetProperty(item => item.UpdatedAt, now),
                 cancellationToken);
 
-        _db.ChangeTracker.Clear();
+        Db.ChangeTracker.Clear();
         return affected > 0;
     }
 }

@@ -2,12 +2,12 @@ namespace EmailMarketing.Core;
 
 public sealed class CampaignService
 {
-    private readonly IEmailMarketingRepository _repository;
+    private readonly ICampaignRepository _campaigns;
     private readonly TimeProvider _timeProvider;
 
-    public CampaignService(IEmailMarketingRepository repository, TimeProvider timeProvider)
+    public CampaignService(ICampaignRepository campaigns, TimeProvider timeProvider)
     {
-        _repository = repository;
+        _campaigns = campaigns;
         _timeProvider = timeProvider;
     }
 
@@ -26,16 +26,16 @@ public sealed class CampaignService
             UpdatedAt = now
         };
 
-        await _repository.AddCampaignAsync(campaign, cancellationToken);
+        await _campaigns.AddCampaignAsync(campaign, cancellationToken);
         return campaign;
     }
 
     public Task<IReadOnlyList<Campaign>> ListAsync(CancellationToken cancellationToken = default) =>
-        _repository.ListCampaignsAsync(cancellationToken);
+        _campaigns.ListCampaignsAsync(cancellationToken);
 
     public async Task<Campaign> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await _repository.GetCampaignAsync(id, cancellationToken)
+        return await _campaigns.GetCampaignAsync(id, cancellationToken)
             ?? throw EmailMarketingException.NotFound($"Campaign '{id}' was not found.");
     }
 
@@ -52,13 +52,13 @@ public sealed class CampaignService
         campaign.IsActive = isActive;
         campaign.UpdatedAt = _timeProvider.GetUtcNow();
 
-        await _repository.UpdateCampaignAsync(campaign, cancellationToken);
+        await _campaigns.UpdateCampaignAsync(campaign, cancellationToken);
         return campaign;
     }
 
     public async Task<Campaign> GetOrCreateDefaultAsync(CancellationToken cancellationToken = default)
     {
-        var campaigns = await _repository.ListCampaignsAsync(cancellationToken);
+        var campaigns = await _campaigns.ListCampaignsAsync(cancellationToken);
         var active = campaigns
             .Where(item => item.IsActive)
             .OrderBy(item => item.CreatedAt)

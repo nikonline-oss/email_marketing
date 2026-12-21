@@ -5,7 +5,10 @@ namespace EmailMarketing.Core;
 
 public sealed class MailingDispatcher
 {
-    private readonly IEmailMarketingRepository _repository;
+    private readonly IMailingRepository _mailings;
+    private readonly IMailingRecipientRepository _recipients;
+    private readonly IContactRepository _contacts;
+    private readonly ISegmentRepository _segments;
     private readonly EmailMarketingOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly MailingValidator _validator;
@@ -15,7 +18,10 @@ public sealed class MailingDispatcher
     private readonly ILogger<MailingDispatcher> _logger;
 
     public MailingDispatcher(
-        IEmailMarketingRepository repository,
+        IMailingRepository mailings,
+        IMailingRecipientRepository recipients,
+        IContactRepository contacts,
+        ISegmentRepository segments,
         IOptions<EmailMarketingOptions> options,
         TimeProvider timeProvider,
         MailingValidator validator,
@@ -24,7 +30,10 @@ public sealed class MailingDispatcher
         IEmailSender emailSender,
         ILogger<MailingDispatcher> logger)
     {
-        _repository = repository;
+        _mailings = mailings;
+        _recipients = recipients;
+        _contacts = contacts;
+        _segments = segments;
         _options = options.Value;
         _timeProvider = timeProvider;
         _validator = validator;
@@ -43,9 +52,9 @@ public sealed class MailingDispatcher
     {
         var now = _timeProvider.GetUtcNow();
 
-        if (!await _repository.TryBeginPreparingAsync(mailingId, now, cancellationToken))
+        if (!await _mailings.TryBeginPreparingAsync(mailingId, now, cancellationToken))
         {
-            var current = await _repository.GetMailingAsync(mailingId, cancellationToken)
+            var current = await _mailings.GetMailingAsync(mailingId, cancellationToken)
                 ?? throw EmailMarketingException.NotFound($"Mailing '{mailingId}' was not found.");
 
             throw EmailMarketingException.Conflict(
@@ -66,7 +75,7 @@ public sealed class MailingDispatcher
             throw;
         }
 
-        return await _repository.GetMailingAsync(mailingId, cancellationToken)
+        return await _mailings.GetMailingAsync(mailingId, cancellationToken)
             ?? throw EmailMarketingException.NotFound($"Mailing '{mailingId}' was not found.");
     }
 
@@ -78,11 +87,11 @@ public sealed class MailingDispatcher
     public async Task<int> ProcessDueAsync(CancellationToken cancellationToken = default)
     {
         var now = _timeProvider.GetUtcNow();
-        var dueMailings = await _repository.GetDueMailingsAsync(now, cancellationToken);
+        var dueMailings = await _mailings.GetDueMailingsAsync(now, cancellationToken);
 
         foreach (var dueMailing in dueMailings)
         {
-            if (!await _repository.TryBeginPreparingAsync(dueMailing.Id, now, cancellationToken))
+            if (!await _mailings.TryBeginPreparingAsync(dueMailing.Id, now, cancellationToken))
             {
                 continue;
             }
@@ -105,7 +114,7 @@ public sealed class MailingDispatcher
             }
         }
 
-        var sendingMailings = await _repository.GetSendingMailingsAsync(cancellationToken);
+        var sendingMailings = await _mailings.GetSendingMailingsAsync(cancellationToken);
         var sentCount = 0;
 
         foreach (var mailing in sendingMailings)
@@ -129,7 +138,7 @@ public sealed class MailingDispatcher
 
     private async Task PrepareClaimedAsync(Guid mailingId, CancellationToken cancellationToken)
     {
-        var mailing = await _repository.GetMailingAsync(mailingId, cancellationToken)
+        var mailing = await _mailings.GetMailingAsync(mailingId, cancellationToken)
             ?? throw EmailMarketingException.NotFound($"Mailing '{mailingId}' was not found.");
 
         var plan = await _validator.ValidateForSendAsync(mailing, cancellationToken);
@@ -156,7 +165,7 @@ public sealed class MailingDispatcher
                 continue;
             }
 
-            var contacts = await _repository.ResolveSegmentContactsAsync(segment, cancellationToken);
+            var contacts = await _segments.ResolveSegmentContactsAsync(segment, cancellationToken);
             foreach (var contact in contacts)
             {
                 excludedEmails.Add(contact.Email);
@@ -173,7 +182,7 @@ public sealed class MailingDispatcher
                 continue;
             }
 
-            var contacts = await _repository.ResolveSegmentContactsAsync(segment, cancellationToken);
+            var contacts = await _segments.ResolveSegmentContactsAsync(segment, cancellationToken);
             foreach (var contact in contacts)
             {
                 var normalizedEmail = contact.Email.Trim().ToLowerInvariant();
@@ -221,7 +230,7 @@ public sealed class MailingDispatcher
             });
         }
 
-        await _repository.AddRecipientsAsync(mailing.Id, recipients, cancellationToken);
+        await _recipients.AddRecipientsAsync(mailing.Id, recipients, cancellationToken);
 
         mailing.Status = MailingStatus.Sending;
         mailing.StartedAt = now;
@@ -229,7 +238,7 @@ public sealed class MailingDispatcher
         mailing.CompletedAt = null;
         mailing.LastError = null;
         mailing.UpdatedAt = now;
-        await _repository.UpdateMailingAsync(mailing, cancellationToken);
+        await _mailings.UpdateMailingAsync(mailing, cancellationToken);
     }
 
     private async Task<int> DeliverAsync(Guid mailingId, CancellationToken cancellationToken)
@@ -240,14 +249,14 @@ public sealed class MailingDispatcher
 
         while (!cancellationToken.IsCancellationRequested)
         {
-            var mailing = await _repository.GetMailingAsync(mailingId, cancellationToken);
+            var mailing = await _mailings.GetMailingAsync(mailingId, cancellationToken);
             if (mailing is null || mailing.Status != MailingStatus.Sending)
             {
                 break;
             }
 
             var now = _timeProvider.GetUtcNow();
-            var batch = await _repository.GetDueRecipientsAsync(
+            var batch = await _recipients.GetDueRecipientsAsync(
                 mailingId,
                 now,
                 batchSize,
@@ -262,14 +271,14 @@ public sealed class MailingDispatcher
 
             foreach (var recipient in batch)
             {
-                var currentMailing = await _repository.GetMailingAsync(mailingId, cancellationToken);
+                var currentMailing = await _mailings.GetMailingAsync(mailingId, cancellationToken);
                 if (currentMailing is null || currentMailing.Status != MailingStatus.Sending)
                 {
                     stopBecauseStatusChanged = true;
                     break;
                 }
 
-                var contact = await _repository.GetContactAsync(recipient.ContactId, cancellationToken);
+                var contact = await _contacts.GetContactAsync(recipient.ContactId, cancellationToken);
                 if (contact is null || IsBlocked(contact))
                 {
                     await MarkSkippedAsync(
@@ -310,7 +319,7 @@ public sealed class MailingDispatcher
                     recipient.NextAttemptAt = null;
                     recipient.LastError = null;
                     recipient.UpdatedAt = attemptTime;
-                    await _repository.UpdateRecipientAsync(recipient, cancellationToken);
+                    await _recipients.UpdateRecipientAsync(recipient, cancellationToken);
                     sentCount++;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -334,7 +343,7 @@ public sealed class MailingDispatcher
                         recipient.NextAttemptAt = attemptTime + GetRetryDelay(recipient.Attempts);
                     }
 
-                    await _repository.UpdateRecipientAsync(recipient, cancellationToken);
+                    await _recipients.UpdateRecipientAsync(recipient, cancellationToken);
                     _logger.LogWarning(
                         exception,
                         "Could not send mailing {MailingId} to {Email}; attempt {Attempt} of {MaxAttempts}.",
@@ -357,7 +366,7 @@ public sealed class MailingDispatcher
 
     private async Task CompleteIfFinishedAsync(Guid mailingId, CancellationToken cancellationToken)
     {
-        var mailing = await _repository.GetMailingAsync(mailingId, cancellationToken);
+        var mailing = await _mailings.GetMailingAsync(mailingId, cancellationToken);
         if (mailing is null)
         {
             return;
@@ -374,7 +383,7 @@ public sealed class MailingDispatcher
             return;
         }
 
-        var recipients = await _repository.ListRecipientsAsync(mailingId, cancellationToken);
+        var recipients = await _recipients.ListRecipientsAsync(mailingId, cancellationToken);
         if (recipients.Any(item => item.Status == RecipientStatus.Pending))
         {
             return;
@@ -388,7 +397,7 @@ public sealed class MailingDispatcher
                 : "No emails were delivered."
             : null;
 
-        await _repository.TrySetMailingStatusAsync(
+        await _mailings.TrySetMailingStatusAsync(
             mailingId,
             MailingStatus.Sending,
             newStatus,
@@ -399,7 +408,7 @@ public sealed class MailingDispatcher
 
     private async Task SkipPendingRecipientsAsync(Guid mailingId, CancellationToken cancellationToken)
     {
-        var recipients = await _repository.ListRecipientsAsync(mailingId, cancellationToken);
+        var recipients = await _recipients.ListRecipientsAsync(mailingId, cancellationToken);
         var pending = recipients
             .Where(item => item.Status == RecipientStatus.Pending)
             .ToList();
@@ -418,7 +427,7 @@ public sealed class MailingDispatcher
             recipient.UpdatedAt = now;
         }
 
-        await _repository.UpdateRecipientsAsync(pending, cancellationToken);
+        await _recipients.UpdateRecipientsAsync(pending, cancellationToken);
     }
 
     private async Task MarkSkippedAsync(
@@ -431,7 +440,7 @@ public sealed class MailingDispatcher
         recipient.LastError = Truncate(reason, 2000);
         recipient.NextAttemptAt = null;
         recipient.UpdatedAt = now;
-        await _repository.UpdateRecipientAsync(recipient, cancellationToken);
+        await _recipients.UpdateRecipientAsync(recipient, cancellationToken);
     }
 
     private async Task TryMarkFailedAsync(
@@ -441,7 +450,7 @@ public sealed class MailingDispatcher
     {
         try
         {
-            await _repository.TrySetMailingStatusAsync(
+            await _mailings.TrySetMailingStatusAsync(
                 mailingId,
                 MailingStatus.Preparing,
                 MailingStatus.Failed,

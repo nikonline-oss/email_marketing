@@ -3,30 +3,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EmailMarketing.EntityFrameworkCore;
 
-public sealed partial class EntityFrameworkEmailMarketingRepository
+public sealed class EntityFrameworkSegmentRepository
+    : EntityFrameworkRepositoryBase<Segment>, ISegmentRepository
 {
-    public Task<Segment?> GetSegmentAsync(Guid id, CancellationToken cancellationToken = default) =>
-        _db.Segments.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-
-    public async Task<IReadOnlyList<Segment>> ListSegmentsAsync(CancellationToken cancellationToken = default)
+    public EntityFrameworkSegmentRepository(EmailMarketingDbContext db)
+        : base(db)
     {
-        return await _db.Segments
+    }
+
+    public Task<Segment?> GetSegmentAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetByIdAsync(id, cancellationToken);
+
+    public async Task<IReadOnlyList<Segment>> ListSegmentsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await Items
             .AsNoTracking()
             .OrderBy(item => item.Name)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task AddSegmentAsync(Segment segment, CancellationToken cancellationToken = default)
-    {
-        _db.Segments.Add(segment);
-        await SaveChangesAsync(cancellationToken);
-    }
+    public Task AddSegmentAsync(Segment segment, CancellationToken cancellationToken = default) =>
+        AddAsync(segment, cancellationToken);
 
-    public async Task UpdateSegmentAsync(Segment segment, CancellationToken cancellationToken = default)
-    {
-        _db.Segments.Update(segment);
-        await SaveChangesAsync(cancellationToken);
-    }
+    public Task UpdateSegmentAsync(Segment segment, CancellationToken cancellationToken = default) =>
+        UpdateAsync(segment, cancellationToken);
 
     public async Task<IReadOnlyList<Contact>> ResolveSegmentContactsAsync(
         Segment segment,
@@ -34,14 +35,14 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
     {
         if (segment.Kind == SegmentKind.Dynamic)
         {
-            var contacts = await _db.Contacts.AsNoTracking().ToListAsync(cancellationToken);
+            var contacts = await Db.Contacts.AsNoTracking().ToListAsync(cancellationToken);
             return contacts
                 .Where(item => SegmentMatcher.Matches(item, segment.Rules))
                 .OrderBy(item => item.Email, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
 
-        var contactIds = await _db.SegmentMemberships
+        var contactIds = await Db.SegmentMemberships
             .AsNoTracking()
             .Where(item => item.SegmentId == segment.Id)
             .Select(item => item.ContactId)
@@ -52,7 +53,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
             return [];
         }
 
-        return await _db.Contacts
+        return await Db.Contacts
             .AsNoTracking()
             .Where(item => contactIds.Contains(item.Id))
             .OrderBy(item => item.Email)
@@ -64,12 +65,12 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
         Guid contactId,
         CancellationToken cancellationToken = default)
     {
-        var exists = await _db.SegmentMemberships
+        var exists = await Db.SegmentMemberships
             .AnyAsync(item => item.SegmentId == segmentId && item.ContactId == contactId, cancellationToken);
 
         if (!exists)
         {
-            _db.SegmentMemberships.Add(new SegmentMembership
+            Db.SegmentMemberships.Add(new SegmentMembership
             {
                 SegmentId = segmentId,
                 ContactId = contactId
@@ -83,7 +84,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
         Guid contactId,
         CancellationToken cancellationToken = default)
     {
-        var membership = await _db.SegmentMemberships
+        var membership = await Db.SegmentMemberships
             .FirstOrDefaultAsync(item => item.SegmentId == segmentId && item.ContactId == contactId, cancellationToken);
 
         if (membership is null)
@@ -91,7 +92,7 @@ public sealed partial class EntityFrameworkEmailMarketingRepository
             return;
         }
 
-        _db.SegmentMemberships.Remove(membership);
+        Db.SegmentMemberships.Remove(membership);
         await SaveChangesAsync(cancellationToken);
     }
 }

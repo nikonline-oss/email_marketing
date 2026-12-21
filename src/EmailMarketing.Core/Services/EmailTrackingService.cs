@@ -2,12 +2,14 @@ namespace EmailMarketing.Core;
 
 public sealed class EmailTrackingService
 {
-    private readonly IEmailMarketingRepository _repository;
+    private readonly IMailingRecipientRepository _recipients;
+    private readonly IContactRepository _contacts;
     private readonly TimeProvider _timeProvider;
 
-    public EmailTrackingService(IEmailMarketingRepository repository, TimeProvider timeProvider)
+    public EmailTrackingService(IMailingRecipientRepository recipients, IContactRepository contacts, TimeProvider timeProvider)
     {
-        _repository = repository;
+        _recipients = recipients;
+        _contacts = contacts;
         _timeProvider = timeProvider;
     }
 
@@ -18,13 +20,13 @@ public sealed class EmailTrackingService
             return false;
         }
 
-        var recipient = await _repository.GetRecipientByTokenAsync(token, cancellationToken);
+        var recipient = await _recipients.GetRecipientByTokenAsync(token, cancellationToken);
         if (recipient is null)
         {
             return false;
         }
 
-        var contact = await _repository.GetContactAsync(recipient.ContactId, cancellationToken);
+        var contact = await _contacts.GetContactAsync(recipient.ContactId, cancellationToken);
         if (contact is null)
         {
             return false;
@@ -35,14 +37,14 @@ public sealed class EmailTrackingService
         {
             contact.IsUnsubscribed = true;
             contact.UpdatedAt = now;
-            await _repository.UpdateContactAsync(contact, cancellationToken);
+            await _contacts.UpdateContactAsync(contact, cancellationToken);
         }
 
         if (recipient.UnsubscribedAt is null)
         {
             recipient.UnsubscribedAt = now;
             recipient.UpdatedAt = now;
-            await _repository.UpdateRecipientAsync(recipient, cancellationToken);
+            await _recipients.UpdateRecipientAsync(recipient, cancellationToken);
         }
 
         return true;
@@ -55,7 +57,7 @@ public sealed class EmailTrackingService
             return false;
         }
 
-        var recipient = await _repository.GetRecipientByTokenAsync(token, cancellationToken);
+        var recipient = await _recipients.GetRecipientByTokenAsync(token, cancellationToken);
         if (recipient is null)
         {
             return false;
@@ -69,7 +71,7 @@ public sealed class EmailTrackingService
         var now = _timeProvider.GetUtcNow();
         recipient.OpenedAt = now;
         recipient.UpdatedAt = now;
-        await _repository.UpdateRecipientAsync(recipient, cancellationToken);
+        await _recipients.UpdateRecipientAsync(recipient, cancellationToken);
         return true;
     }
 
@@ -80,7 +82,7 @@ public sealed class EmailTrackingService
             return false;
         }
 
-        var recipient = await _repository.GetRecipientByTokenAsync(token, cancellationToken);
+        var recipient = await _recipients.GetRecipientByTokenAsync(token, cancellationToken);
         if (recipient is null)
         {
             return false;
@@ -90,7 +92,7 @@ public sealed class EmailTrackingService
         recipient.ClickedAt ??= now;
         recipient.ClickCount++;
         recipient.UpdatedAt = now;
-        await _repository.UpdateRecipientAsync(recipient, cancellationToken);
+        await _recipients.UpdateRecipientAsync(recipient, cancellationToken);
         return true;
     }
 }

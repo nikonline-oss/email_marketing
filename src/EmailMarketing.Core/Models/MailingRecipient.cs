@@ -1,6 +1,6 @@
 namespace EmailMarketing.Core;
 
-public sealed class MailingRecipient
+public sealed class MailingRecipient : IEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid MailingId { get; set; }

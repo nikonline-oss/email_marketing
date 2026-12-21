@@ -19,7 +19,11 @@ public sealed class EntityFrameworkRepositoryTests
 
         await using var db = new EmailMarketingDbContext(dbOptions);
         await db.Database.EnsureCreatedAsync();
-        var repository = new EntityFrameworkEmailMarketingRepository(db);
+        var campaigns = new EntityFrameworkCampaignRepository(db);
+        var contacts = new EntityFrameworkContactRepository(db);
+        var segments = new EntityFrameworkSegmentRepository(db);
+        var mailings = new EntityFrameworkMailingRepository(db);
+        var recipients = new EntityFrameworkMailingRecipientRepository(db);
 
         var now = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
@@ -30,7 +34,7 @@ public sealed class EntityFrameworkRepositoryTests
             CreatedAt = now,
             UpdatedAt = now
         };
-        await repository.AddCampaignAsync(campaign);
+        await campaigns.AddCampaignAsync(campaign);
 
         var contact = new Contact
         {
@@ -44,7 +48,7 @@ public sealed class EntityFrameworkRepositoryTests
             CreatedAt = now,
             UpdatedAt = now
         };
-        await repository.AddContactAsync(contact);
+        await contacts.AddContactAsync(contact);
 
         var dynamicSegment = new Segment
         {
@@ -62,9 +66,9 @@ public sealed class EntityFrameworkRepositoryTests
             CreatedAt = now,
             UpdatedAt = now
         };
-        await repository.AddSegmentAsync(dynamicSegment);
+        await segments.AddSegmentAsync(dynamicSegment);
 
-        var resolved = await repository.ResolveSegmentContactsAsync(dynamicSegment);
+        var resolved = await segments.ResolveSegmentContactsAsync(dynamicSegment);
         Assert.Equal(contact.Id, Assert.Single(resolved).Id);
 
         var staticSegment = new Segment
@@ -74,9 +78,9 @@ public sealed class EntityFrameworkRepositoryTests
             CreatedAt = now,
             UpdatedAt = now
         };
-        await repository.AddSegmentAsync(staticSegment);
-        await repository.AddContactToStaticSegmentAsync(staticSegment.Id, contact.Id);
-        var staticMembers = await repository.ResolveSegmentContactsAsync(staticSegment);
+        await segments.AddSegmentAsync(staticSegment);
+        await segments.AddContactToStaticSegmentAsync(staticSegment.Id, contact.Id);
+        var staticMembers = await segments.ResolveSegmentContactsAsync(staticSegment);
         Assert.Equal(contact.Id, Assert.Single(staticMembers).Id);
 
         var mailing = new Mailing
@@ -96,9 +100,9 @@ public sealed class EntityFrameworkRepositoryTests
             CreatedAt = now,
             UpdatedAt = now
         };
-        await repository.AddMailingAsync(mailing);
+        await mailings.AddMailingAsync(mailing);
 
-        var loaded = await repository.GetMailingAsync(mailing.Id);
+        var loaded = await mailings.GetMailingAsync(mailing.Id);
         Assert.NotNull(loaded);
         Assert.Equal(staticSegment.Id, Assert.Single(loaded.Segments).SegmentId);
 
@@ -115,26 +119,26 @@ public sealed class EntityFrameworkRepositoryTests
             CreatedAt = now,
             UpdatedAt = now
         };
-        await repository.AddRecipientsAsync(mailing.Id, [recipient, recipient]);
+        await recipients.AddRecipientsAsync(mailing.Id, [recipient, recipient]);
 
-        var queued = await repository.GetDueRecipientsAsync(mailing.Id, now, 10);
+        var queued = await recipients.GetDueRecipientsAsync(mailing.Id, now, 10);
         var queuedRecipient = Assert.Single(queued);
         Assert.Equal("token", queuedRecipient.PublicToken);
         Assert.Equal("Москва", queuedRecipient.Attributes["city"]);
 
-        Assert.True(await repository.TryBeginPreparingAsync(mailing.Id, now));
-        Assert.Equal(MailingStatus.Preparing, (await repository.GetMailingAsync(mailing.Id))!.Status);
+        Assert.True(await mailings.TryBeginPreparingAsync(mailing.Id, now));
+        Assert.Equal(MailingStatus.Preparing, (await mailings.GetMailingAsync(mailing.Id))!.Status);
 
         loaded!.Status = MailingStatus.Sending;
-        await repository.UpdateMailingAsync(loaded);
-        Assert.Equal(MailingStatus.Sending, (await repository.GetMailingAsync(mailing.Id))!.Status);
+        await mailings.UpdateMailingAsync(loaded);
+        Assert.Equal(MailingStatus.Sending, (await mailings.GetMailingAsync(mailing.Id))!.Status);
 
         queuedRecipient.Status = RecipientStatus.Sent;
         queuedRecipient.SentAt = now;
         queuedRecipient.ClickedAt = now;
         queuedRecipient.ClickCount = 2;
-        await repository.UpdateRecipientAsync(queuedRecipient);
-        var persistedRecipient = Assert.Single(await repository.ListRecipientsAsync(mailing.Id));
+        await recipients.UpdateRecipientAsync(queuedRecipient);
+        var persistedRecipient = Assert.Single(await recipients.ListRecipientsAsync(mailing.Id));
         Assert.Equal(RecipientStatus.Sent, persistedRecipient.Status);
         Assert.Equal(now, persistedRecipient.ClickedAt);
         Assert.Equal(2, persistedRecipient.ClickCount);
@@ -151,9 +155,9 @@ public sealed class EntityFrameworkRepositoryTests
             CreatedAt = now,
             UpdatedAt = now
         };
-        await repository.AddMailingAsync(scheduled);
+        await mailings.AddMailingAsync(scheduled);
 
-        var due = await repository.GetDueMailingsAsync(now.AddMinutes(10));
+        var due = await mailings.GetDueMailingsAsync(now.AddMinutes(10));
         Assert.Equal(scheduled.Id, Assert.Single(due).Id);
     }
 }

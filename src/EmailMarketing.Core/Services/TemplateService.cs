@@ -2,12 +2,12 @@ namespace EmailMarketing.Core;
 
 public sealed class TemplateService
 {
-    private readonly IEmailMarketingRepository _repository;
+    private readonly IEmailTemplateRepository _templates;
     private readonly TimeProvider _timeProvider;
 
-    public TemplateService(IEmailMarketingRepository repository, TimeProvider timeProvider)
+    public TemplateService(IEmailTemplateRepository templates, TimeProvider timeProvider)
     {
-        _repository = repository;
+        _templates = templates;
         _timeProvider = timeProvider;
     }
 
@@ -33,16 +33,16 @@ public sealed class TemplateService
 
         EnsureSubjectHasNoLineBreaks(template.Subject);
 
-        await _repository.AddTemplateAsync(template, cancellationToken);
+        await _templates.AddTemplateAsync(template, cancellationToken);
         return template;
     }
 
     public Task<IReadOnlyList<EmailTemplate>> ListAsync(CancellationToken cancellationToken = default) =>
-        _repository.ListTemplatesAsync(cancellationToken);
+        _templates.ListTemplatesAsync(cancellationToken);
 
     public async Task<EmailTemplate> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await _repository.GetTemplateAsync(id, cancellationToken)
+        return await _templates.GetTemplateAsync(id, cancellationToken)
             ?? throw EmailMarketingException.NotFound($"Template '{id}' was not found.");
     }
 
@@ -64,7 +64,7 @@ public sealed class TemplateService
         EnsureSubjectHasNoLineBreaks(template.Subject);
         template.UpdatedAt = _timeProvider.GetUtcNow();
 
-        await _repository.UpdateTemplateAsync(template, cancellationToken);
+        await _templates.UpdateTemplateAsync(template, cancellationToken);
         return template;
     }
 

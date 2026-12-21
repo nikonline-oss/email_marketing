@@ -40,7 +40,12 @@ public static class EmailMarketingServiceCollectionExtensions
         Action<EmailMarketingOptions>? configure = null)
     {
         services.AddEmailMarketingCore(configure);
-        services.TryAddSingleton<IEmailMarketingRepository, InMemoryEmailMarketingRepository>();
+        services.TryAddSingleton<ICampaignRepository, InMemoryCampaignRepository>();
+        services.TryAddSingleton<IContactRepository, InMemoryContactRepository>();
+        services.TryAddSingleton<ISegmentRepository, InMemorySegmentRepository>();
+        services.TryAddSingleton<IEmailTemplateRepository, InMemoryTemplateRepository>();
+        services.TryAddSingleton<IMailingRepository, InMemoryMailingRepository>();
+        services.TryAddSingleton<IMailingRecipientRepository, InMemoryMailingRecipientRepository>();
         return services;
     }
 

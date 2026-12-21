@@ -25,8 +25,18 @@ public static class EntityFrameworkServiceCollectionExtensions
     {
         services.AddEmailMarketingCore(configure);
         services.AddDbContext<EmailMarketingDbContext>(configureDbContext);
-        services.RemoveAll<IEmailMarketingRepository>();
-        services.AddScoped<IEmailMarketingRepository, EntityFrameworkEmailMarketingRepository>();
+        services.RemoveAll<ICampaignRepository>();
+        services.RemoveAll<IContactRepository>();
+        services.RemoveAll<ISegmentRepository>();
+        services.RemoveAll<IEmailTemplateRepository>();
+        services.RemoveAll<IMailingRepository>();
+        services.RemoveAll<IMailingRecipientRepository>();
+        services.AddScoped<ICampaignRepository, EntityFrameworkCampaignRepository>();
+        services.AddScoped<IContactRepository, EntityFrameworkContactRepository>();
+        services.AddScoped<ISegmentRepository, EntityFrameworkSegmentRepository>();
+        services.AddScoped<IEmailTemplateRepository, EntityFrameworkTemplateRepository>();
+        services.AddScoped<IMailingRepository, EntityFrameworkMailingRepository>();
+        services.AddScoped<IMailingRecipientRepository, EntityFrameworkMailingRecipientRepository>();
         return services;
     }
 

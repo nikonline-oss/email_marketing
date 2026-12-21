@@ -1,6 +1,6 @@
 namespace EmailMarketing.Core;
 
-public sealed class Campaign
+public sealed class Campaign : IEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = string.Empty;

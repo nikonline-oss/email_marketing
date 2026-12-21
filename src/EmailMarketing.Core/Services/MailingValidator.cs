@@ -9,12 +9,14 @@ public sealed record MailingSendPlan(
 
 public sealed class MailingValidator
 {
-    private readonly IEmailMarketingRepository _repository;
+    private readonly ICampaignRepository _campaigns;
+    private readonly ISegmentRepository _segments;
     private readonly IOptions<EmailMarketingOptions> _options;
 
-    public MailingValidator(IEmailMarketingRepository repository, IOptions<EmailMarketingOptions> options)
+    public MailingValidator(ICampaignRepository campaigns, ISegmentRepository segments, IOptions<EmailMarketingOptions> options)
     {
-        _repository = repository;
+        _campaigns = campaigns;
+        _segments = segments;
         _options = options;
     }
 
@@ -35,7 +37,7 @@ public sealed class MailingValidator
             throw EmailMarketingException.Validation("A mailing must contain at least one included segment.");
         }
 
-        var campaign = await _repository.GetCampaignAsync(mailing.CampaignId, cancellationToken)
+        var campaign = await _campaigns.GetCampaignAsync(mailing.CampaignId, cancellationToken)
             ?? throw EmailMarketingException.NotFound($"Campaign '{mailing.CampaignId}' was not found.");
 
         var segments = new List<Segment>();
@@ -46,7 +48,7 @@ public sealed class MailingValidator
 
         foreach (var segmentId in requestedIds)
         {
-            var segment = await _repository.GetSegmentAsync(segmentId, cancellationToken)
+            var segment = await _segments.GetSegmentAsync(segmentId, cancellationToken)
                 ?? throw EmailMarketingException.NotFound($"Segment '{segmentId}' was not found.");
             segments.Add(segment);
         }

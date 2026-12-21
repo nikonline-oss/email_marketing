@@ -1,6 +1,6 @@
 namespace EmailMarketing.Core;
 
-public sealed class EmailTemplate
+public sealed class EmailTemplate : IEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = string.Empty;
