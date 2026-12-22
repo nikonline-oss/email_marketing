@@ -690,6 +690,7 @@ Backend API дополнительно проверен Postman-коллекци
 - При регистрации собственного `IEmailSender` используйте `AddSingleton`/`AddScoped` до или после `AddEmailMarketingCore`; стандартная регистрация использует `TryAdd` и не перезапишет ваш адаптер.
 - API-пример намеренно не содержит CORS. Для SPA/внешнего фронта добавьте CORS и собственную авторизацию.
 - Веб-модуль — отдельный процесс: сначала запускайте `EmailMarketing.Api`, затем `EmailMarketing.Web`. Он не должен запускать собственный фоновый воркер или открывать PostgreSQL напрямую, иначе возможны дубли отправки.
+- Локальные `appsettings.Development.json` и `email-marketing-settings.json` не должны попадать в publish: в `EmailMarketing.Api.csproj` и `EmailMarketing.Web.csproj` для них задан `CopyToPublishDirectory="Never"`, а `.dockerignore` их исключает. Не удаляйте эти правила — иначе локальные ключи и строка подключения окажутся на сервере.
 - Если API запущен не на `http://localhost:5118`, поправьте `EmailMarketingApi:BaseUrl` в `appsettings.json` веб-модуля.
 - Веб-модуль использует локальные Bootstrap, jQuery и jQuery Validation из `wwwroot/lib` — работает без CDN.
 - Глобальные настройки применяются без перезапуска API, кроме путей отписки/открытий/переходов и ключа подписи click-ссылок (они привязаны к маршрутам при старте и задаются в `appsettings.json`), а также нового интервала опроса (вступает в силу после текущего ожидания воркера).
