@@ -1,3 +1,16 @@
+const statusLabels: Record<string, string> = {
+  Draft: 'Черновик',
+  Scheduled: 'Запланирована',
+  Preparing: 'Подготовка',
+  Sending: 'Отправка',
+  Paused: 'На паузе',
+  Sent: 'Отправлена',
+  Cancelled: 'Отменена',
+  Failed: 'Ошибка',
+  Pending: 'Ожидает',
+  Skipped: 'Пропущено',
+};
+
 export function ErrorBanner({ message }: { message?: string }) {
   if (!message) {
     return null;
@@ -15,5 +28,21 @@ export function formatDate(value: string | null): string {
 }
 
 export function statusClass(status: string): string {
-  return `status status-${status.toLowerCase()}`;
+  return `status-badge status-${status.toLowerCase()}`;
+}
+
+export function statusLabel(status: string): string {
+  return statusLabels[status] ?? status;
+}
+
+export function segmentKindLabel(kind: string): string {
+  if (kind === 'Static') {
+    return 'Статический';
+  }
+
+  if (kind === 'Dynamic') {
+    return 'Динамический';
+  }
+
+  return kind;
 }

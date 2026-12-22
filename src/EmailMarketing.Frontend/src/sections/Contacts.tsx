@@ -5,6 +5,11 @@ import { ErrorBanner } from '../ui';
 import type { ConsentStatus, Contact } from '../types';
 
 const consentOptions: ConsentStatus[] = ['Unknown', 'Confirmed', 'Declined'];
+const consentLabels: Record<ConsentStatus, string> = {
+  Unknown: 'Неизвестно',
+  Confirmed: 'Подтверждено',
+  Declined: 'Отказ',
+};
 
 export function Contacts() {
   const { data, loading, error, refresh } = useAsyncData(() => api<Contact[]>('/contacts'), []);
@@ -94,7 +99,9 @@ export function Contacts() {
           />
           <select value={consent} onChange={event => setConsent(event.target.value as ConsentStatus)}>
             {consentOptions.map(value => (
-              <option key={value}>{value}</option>
+              <option key={value} value={value}>
+                {consentLabels[value]}
+              </option>
             ))}
           </select>
           <button type="submit" disabled={busy}>
@@ -114,7 +121,7 @@ export function Contacts() {
           <p>Загрузка...</p>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="table table-hover">
               <thead>
                 <tr>
                   <th>Email</th>
@@ -143,7 +150,9 @@ export function Contacts() {
                         }
                       >
                         {consentOptions.map(value => (
-                          <option key={value}>{value}</option>
+                          <option key={value} value={value}>
+                            {consentLabels[value]}
+                          </option>
                         ))}
                       </select>
                     </td>

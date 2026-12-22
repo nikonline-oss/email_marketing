@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { api } from '../api';
 import { useAsyncData } from '../hooks';
-import { ErrorBanner } from '../ui';
+import { ErrorBanner, segmentKindLabel } from '../ui';
 import type {
   Contact,
   Segment,
@@ -18,6 +18,15 @@ const operators: SegmentRuleOperator[] = [
   'Exists',
   'NotExists',
 ];
+const operatorLabels: Record<SegmentRuleOperator, string> = {
+  Equals: 'Равно',
+  NotEquals: 'Не равно',
+  Contains: 'Содержит',
+  StartsWith: 'Начинается с',
+  EndsWith: 'Заканчивается на',
+  Exists: 'Заполнено',
+  NotExists: 'Не заполнено',
+};
 
 async function loadData() {
   const [segments, contacts] = await Promise.all([
@@ -159,8 +168,8 @@ export function Segments() {
             onChange={event => setDescription(event.target.value)}
           />
           <select value={kind} onChange={event => setKind(event.target.value as SegmentKind)}>
-            <option value="Static">Static</option>
-            <option value="Dynamic">Dynamic</option>
+            <option value="Static">{segmentKindLabel('Static')}</option>
+            <option value="Dynamic">{segmentKindLabel('Dynamic')}</option>
           </select>
           <button type="submit" disabled={busy}>
             Создать
@@ -180,7 +189,9 @@ export function Segments() {
               onChange={event => setOperator(event.target.value as SegmentRuleOperator)}
             >
               {operators.map(item => (
-                <option key={item}>{item}</option>
+                <option key={item} value={item}>
+                  {operatorLabels[item]}
+                </option>
               ))}
             </select>
             <input
@@ -204,7 +215,7 @@ export function Segments() {
           <p>Загрузка...</p>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="table table-hover">
               <thead>
                 <tr>
                   <th>Название</th>
@@ -217,7 +228,7 @@ export function Segments() {
                 {(data?.segments ?? []).map(segment => (
                   <tr key={segment.id}>
                     <td>{segment.name}</td>
-                    <td>{segment.kind}</td>
+                    <td>{segmentKindLabel(segment.kind)}</td>
                     <td>
                       {segment.rules.length === 0
                         ? '—'

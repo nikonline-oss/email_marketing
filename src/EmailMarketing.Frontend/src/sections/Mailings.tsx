@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { api } from '../api';
 import { useAsyncData } from '../hooks';
-import { ErrorBanner, formatDate, statusClass } from '../ui';
+import { ErrorBanner, formatDate, segmentKindLabel, statusClass, statusLabel } from '../ui';
 import type {
   Campaign,
   EmailTemplate,
@@ -170,7 +170,7 @@ export function Mailings() {
               <option value="">Сегмент</option>
               {(data?.segments ?? []).map(item => (
                 <option key={item.id} value={item.id}>
-                  {item.name} ({item.kind})
+                  {item.name} ({segmentKindLabel(item.kind)})
                 </option>
               ))}
             </select>
@@ -227,7 +227,7 @@ export function Mailings() {
           <p>Загрузка...</p>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="table table-hover">
               <thead>
                 <tr>
                   <th>Название</th>
@@ -243,7 +243,9 @@ export function Mailings() {
                     <td>{mailing.name}</td>
                     <td>{campaignNames.get(mailing.campaignId) ?? mailing.campaignId}</td>
                     <td>
-                      <span className={statusClass(mailing.status)}>{mailing.status}</span>
+                      <span className={statusClass(mailing.status)}>
+                        {statusLabel(mailing.status)}
+                      </span>
                     </td>
                     <td>{formatDate(mailing.createdAt)}</td>
                     <td className="actions">
@@ -273,7 +275,7 @@ export function Mailings() {
         <section className="panel">
           <div className="panel-heading">
             <h2>Рассылка: {selectedName}</h2>
-            <span className={statusClass(selected.status)}>{selected.status}</span>
+            <span className={statusClass(selected.status)}>{statusLabel(selected.status)}</span>
           </div>
 
           <div className="button-row">
@@ -327,7 +329,7 @@ export function Mailings() {
 
               <h3>Получатели</h3>
               <div className="table-wrap">
-                <table>
+                <table className="table table-hover">
                   <thead>
                     <tr>
                       <th>Email</th>
@@ -342,7 +344,7 @@ export function Mailings() {
                     {recipients.map(recipient => (
                       <tr key={recipient.id}>
                         <td>{recipient.email}</td>
-                        <td>{recipient.status}</td>
+                        <td>{statusLabel(recipient.status)}</td>
                         <td>{recipient.attempts}</td>
                         <td>{formatDate(recipient.sentAt)}</td>
                         <td>{formatDate(recipient.openedAt)}</td>

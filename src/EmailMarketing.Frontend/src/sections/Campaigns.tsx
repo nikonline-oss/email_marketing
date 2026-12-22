@@ -89,7 +89,7 @@ export function Campaigns() {
           <p>Загрузка...</p>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="table table-hover">
               <thead>
                 <tr>
                   <th>Название</th>
