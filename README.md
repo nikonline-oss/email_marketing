@@ -7,7 +7,7 @@
 - `EmailMarketing.Backend` — HTTP API на ASP.NET Core, который использует библиотеку Core/EF;
 - `EmailMarketing.Frontend` — React + Vite тестовый клиент, который работает с backend по HTTP.
 
-Старая MVC-админка удалена. Backend защищает административные методы заголовком `X-Api-Key`; frontend спрашивает ключ и хранит его только в локальном браузере.
+Старая MVC-админка удалена. Backend защищает административные методы заголовком `X-Api-Key`; frontend не показывает и не хранит этот ключ — его подставляет dev-прокси Vite или nginx на стороне сервера.
 
 ## Что уже есть
 
@@ -71,7 +71,7 @@ projects/email-marketing/
 - **Динамические сегменты на PostgreSQL** транслируются в параметризованный SQL (`SegmentSqlFilterBuilder`), поэтому в память приложения попадают только подходящие контакты. `SegmentMatcher` остаётся эталонной семантикой и fallback для SQLite.
 - **Backend** — отдельный процесс. Он запускает фоновый воркер, владеет `email-marketing-settings.json`, проверяет `X-Api-Key` и отдаёт `/api/email-marketing`, `/email-marketing` и `/openapi`.
 - **Frontend** — отдельный React/Vite-процесс. В dev-режиме проксирует `/api` и `/email-marketing` на `http://localhost:5118`, поэтому CORS не нужен.
-- **API key** вводится в верхней панели frontend и хранится в `localStorage`; ключ не зашивается в исходники. Его можно задать и через `VITE_API_KEY` в `.env`.
+- **API key** не вводится в интерфейсе и не хранится в браузере. Dev-прокси Vite читает `EMAIL_MARKETING_API_KEY` из `.env` и добавляет `X-Api-Key`; в production nginx добавляет заголовок к `/api/email-marketing`. Ключ остаётся в серверной конфигурации.
 
 ## Быстрый запуск
 
@@ -120,7 +120,7 @@ npm install
 npm run dev
 ```
 
-Откройте `http://localhost:5173` и введите API key из `EmailMarketing:ApiKey`. Интерфейс повторяет оформление старой MVC-админки, но работает через новый backend API. Frontend умеет:
+Откройте `http://localhost:5173`. Frontend не спрашивает API-ключ: в dev-режиме его подставляет Vite-прокси из `EMAIL_MARKETING_API_KEY`. Интерфейс повторяет оформление старой MVC-админки, но работает через новый backend API. Frontend умеет:
 
 - смотреть дашборд, статистику и списки;
 - создавать кампании и контакты;
@@ -256,14 +256,14 @@ Postman-коллекция проверяет backend через HTTP: все CR
 - Контракты API лежат в `EmailMarketing.Core/Contracts/`; не возвращайте отдельную папку Contracts в Backend.
 - Для добавления HTTP-ресурса: контракт в Core/Contracts, endpoint в Backend/Endpoints, метод в Core/сервисе и `EmailMarketingClient`, запрос и проверки в Postman.
 - Backend должен запускаться раньше frontend. В dev-режиме Vite проксирует API на `localhost:5118`.
-- `X-Api-Key` должен совпадать в Backend и быть введён во frontend/Postman.
+- `X-Api-Key` должен совпадать в Backend, nginx/Vite-прокси и Postman. Frontend сам ключ не передаёт и не показывает.
 - Postman-коллекция меняет `EnableBackgroundWorker` и создаёт тестовые данные; запускайте её на тестовой БД и целиком.
 - Для динамических сегментов на PostgreSQL запросы параметризованы; при добавлении поля или оператора обновите `SegmentField`, `SegmentMatcher` и `SegmentSqlFilterBuilder`.
 - `InitializeEmailMarketingDatabaseAsync` использует `EnsureCreated` и не обновляет существующую схему. Для production добавьте EF-миграции.
 - `PublicBaseUrl` должен быть внешне доступен, иначе ссылки трекинга будут вести на localhost.
 - `SendNowAsync` без воркера оставляет рассылку в `Sending`; для внешнего планировщика используйте `ProcessDueAsync`.
 - Публичные ссылки отписки/трекинга открыты по дизайну; click-ссылка защищена HMAC. Для production используйте HTTPS.
-- Frontend — тестовый клиент, не production-админка: аутентификация ограничена вводом API-ключа, а API-ключ хранится в браузере.
+- Frontend — тестовый клиент, не production-админка: в браузере нет формы API-ключа и нет самого ключа. Доступ к API обеспечивает прокси.
 - Старый дизайн/интерфейс во frontend — это только Bootstrap и CSS из прежней админки; MVC-контроллеры и Razor-вьюхи не возвращены.
-- `VITE_API_KEY` нужен только для локальной разработки. Production-сборку для сервера собирайте без `.env`, иначе ключ попадёт в JS-бандл.
+- `EMAIL_MARKETING_API_KEY` используется только dev-прокси Vite и не экспортируется в браузер: у переменной нет префикса `VITE_`. Для production ключ должен быть в конфигурации nginx/прокси; production-сборка frontend ключ не содержит.
 - После правок frontend пересобирайте `npm run build` и обновляйте статику (`/var/www/email-marketing` на тестовом сервере); backend при этом перезапускать не нужно.

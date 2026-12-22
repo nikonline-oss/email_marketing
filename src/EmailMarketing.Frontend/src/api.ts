@@ -7,23 +7,8 @@ export class ApiError extends Error {
   }
 }
 
-const apiKeyStorage = 'emailMarketing.apiKey';
-
-export function getApiKey(): string {
-  return localStorage.getItem(apiKeyStorage) || import.meta.env.VITE_API_KEY || '';
-}
-
-export function setApiKey(value: string): void {
-  localStorage.setItem(apiKeyStorage, value.trim());
-}
-
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  const apiKey = getApiKey();
-
-  if (apiKey) {
-    headers.set('X-Api-Key', apiKey);
-  }
 
   if (init.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
