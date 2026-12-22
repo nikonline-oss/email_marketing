@@ -40,9 +40,8 @@ projects/email-marketing/
 │  │  ├─ Commands/           # команды сервисов
 │  │  ├─ Common/             # email-адреса, текстовые правила, токены
 │  │  ├─ Configuration/      # AddEmailMarketingCore / EF registration + DB init / JsonSettings
-│  │  ├─ Contracts/          # request/response-модели in-process фасада
+│  │  ├─ Contracts/          # DTO фасада, EmailMessage, EmailRenderRequest, RenderedEmail
 │  │  ├─ Errors/             # EmailDeliveryException
-│  │  ├─ Messaging/          # EmailMessage и модели рендеринга
 │  │  ├─ Options/            # EmailMarketingOptions, SmtpOptions
 │  │  ├─ Services/           # сервисы, EmailMarketingClient, очередь, рендер, tracking
 │  │  ├─ Settings/           # менеджер и хранилища runtime-настроек
@@ -86,7 +85,7 @@ projects/email-marketing/
 
 - **Направление зависимостей: Web → Core → EF.** Модели, enum'ы, интерфейсы репозиториев, исключения маркетинга и `SegmentMatcher` лежат в `EmailMarketing.EntityFrameworkCore`. Core зависит от EF-проекта и содержит команды, сервисы, настройки, SMTP, фоновый воркер и in-process фасад. EF-проект на Core не ссылается.
 - **Ядро не поднимает HTTP.** `EmailMarketing.AspNetCore` и отдельный API-хост удалены. `EmailMarketingClient` — это обычный C#-класс, который вызывает сервисы в том же процессе.
-- **Контракты — в Core.** Request/response-модели лежат в `EmailMarketing.Core/Contracts/` и используются фасадом. Это не HTTP-контракты: они нужны для удобного вызова методов из любого C#-проекта.
+- **Контракты — в Core.** Request/response-модели фасада, а также модели письма `EmailMessage`, `EmailRenderRequest` и `RenderedEmail` лежат в `EmailMarketing.Core/Contracts/`. Это не HTTP-контракты: они нужны для удобного вызова методов из любого C#-проекта.
 - **Репозитории — по агрегатам и на наследовании.** Контракты и общий `RepositoryBase<TEntity>` лежат в EF-проекте. В продакшене его реализует `EntityFrameworkRepositoryBase<TEntity>` и конкретные EF-репозитории. В тестовом проекте лежит `InMemoryRepositoryBase<TEntity>` и его наследники.
 - **Веб-слой — ASP.NET Core MVC и пример хоста.** Контроллеры наследуют `EmailMarketingControllerBase` → `AuthorizedControllerBase` → `AppControllerBase`. ViewModel-и разделов наследуют `ViewModelBase`, а модели редактирования — `EditViewModelBase`. Контроллеры получают `EmailMarketingClient`, а не HTTP-клиент.
 - **Веб-модуль встраивает ядро.** Он сам открывает PostgreSQL, запускает фоновый воркер и публичные endpoint'ы отписки/трекинга. Отдельный процесс API не нужен.
@@ -572,7 +571,7 @@ dotnet test
 - Модели, enum'ы, контракты репозиториев, `EmailMarketingException`/`EmailMarketingErrorKind` и `SegmentMatcher` лежат в `EmailMarketing.EntityFrameworkCore`. Направление зависимостей: `Web → Core → EF`; EF-проект на Core ссылаться не должен.
 - Вся DI-регистрация и инициализация БД лежат в `EmailMarketing.Core/Configuration`: `AddEmailMarketingCore`, `AddEmailMarketingEntityFrameworkCore`, `InitializeEmailMarketingDatabaseAsync`, `AddEmailMarketingJsonSettings`. В EF-проекте только `Configurations/` с `IEntityTypeConfiguration`.
 - `EmailMarketing.AspNetCore` и `EmailMarketing.Api` удалены. Не возвращайте отдельный HTTP-хост и не добавляйте API-ключ: управление идёт через `EmailMarketingClient`/сервисы в процессе.
-- Request/response-модели лежат в `EmailMarketing.Core/Contracts/`, а методы-фасады — в `EmailMarketing.Core/Services/EmailMarketingClient.cs`. При добавлении нового метода сначала добавьте его в сервис, затем в `EmailMarketingClient` (при необходимости).
+- Request/response-модели, `EmailMessage` и модели рендеринга лежат в `EmailMarketing.Core/Contracts/`, а методы-фасады — в `EmailMarketing.Core/Services/EmailMarketingClient.cs`. При добавлении нового метода сначала добавьте его в сервис, затем в `EmailMarketingClient` (при необходимости).
 - В одном HTTP-запросе не вызывайте несколько сервисов параллельно через `Task.WhenAll`: у них общий scoped `EmailMarketingDbContext`. Контроллеры Web выполняют такие запросы последовательно; для параллельной работы создавайте отдельные scope.
 - В Razor-формах, если у `input`/`select` задан явный `id`, у `<label>` нельзя оставлять `asp-for`: tag helper сгенерирует `for` по имени модели, и он не совпадёт с `id`. Используйте `for="ваш-id"`. Для `readonly`-полей в режиме редактирования сохраняйте тот же `id`.
 - Live-статусы: один poller на страницу (JS ищет `[data-mailing-live]` или `[data-mailings-live]`); интервал задаётся через `data-live-interval`. При добавлении нового статуса или действия обновите `data-action` в Razor и карту `toggleAction(...)` в `wwwroot/js/live-status.js`. Опрос приостанавливается в скрытой вкладке.
