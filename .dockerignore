@@ -4,6 +4,7 @@
 .idea
 docs
 postman
+src/EmailMarketing.Frontend
 tests
 **/bin
 **/obj

@@ -12,3 +12,7 @@ App_Data/
 email-marketing-settings.json
 appsettings.Development.json
 appsettings.*.local.json
+**/node_modules/
+**/dist/
+**/.env
+**/.env.local

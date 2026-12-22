@@ -1,13 +1,13 @@
-# Blueprint for a free Render test deployment.
+# Blueprint for a free Render test deployment of the test backend.
 # Free Render web services cannot use outbound SMTP ports 25, 465 or 587.
 # Use an SMTP relay on port 2525 (for example Brevo) or a paid Render service.
 services:
   - type: web
-    name: email-marketing-api
+    name: email-marketing-backend
     runtime: docker
     plan: free
     region: frankfurt
-    dockerfilePath: ./src/EmailMarketing.Api/Dockerfile
+    dockerfilePath: ./src/EmailMarketing.Backend/Dockerfile
     dockerContext: .
     healthCheckPath: /
     envVars:
@@ -49,32 +49,6 @@ services:
         sync: false
       - key: EmailMarketing__Smtp__ReplyToName
         sync: false
-
-  - type: web
-    name: email-marketing-web
-    runtime: docker
-    plan: free
-    region: frankfurt
-    dockerfilePath: ./src/EmailMarketing.Web/Dockerfile
-    dockerContext: .
-    healthCheckPath: /Account/Login
-    envVars:
-      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
-        value: "true"
-      - key: EmailMarketingApi__BaseUrl
-        fromService:
-          name: email-marketing-api
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
-      - key: EmailMarketingApi__ApiKey
-        fromService:
-          name: email-marketing-api
-          type: web
-          envVarKey: EmailMarketing__ApiKey
-      - key: WebAuth__UsersFile
-        value: /tmp/email-marketing-users.json
-      - key: WebAuth__InitialAdminPassword
-        generateValue: true
 
 databases:
   - name: email-marketing-db
