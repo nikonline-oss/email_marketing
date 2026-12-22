@@ -16,5 +16,3 @@ appsettings.*.local.json
 **/dist/
 **/.env
 **/.env.local
-postman/.postman/
-postman/postman/

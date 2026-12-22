@@ -19,7 +19,6 @@
 - In-process фасад `EmailMarketingClient` для встраивания без HTTP.
 - Backend API с `X-Api-Key`, OpenAPI и публичными ссылками трекинга.
 - React/Vite-клиент для ручной проверки API.
-- Postman-коллекция: 52 запроса и 55 проверок.
 - 44 .NET-теста.
 
 ## Структура
@@ -55,7 +54,6 @@ projects/email-marketing/
 │  ├─ Smtp/                  # SMTP и сертификаты
 │  ├─ Settings/              # runtime-настройки
 │  └─ Infrastructure/        # TestHarness, InMemory-репозитории, SMTP-сервер
-├─ postman/                  # Postman collection + environment
 ├─ docs/email-templates/     # готовые HTML/текстовые шаблоны писем
 ├─ render.yaml               # Render Blueprint для Backend + PostgreSQL
 ├─ .dockerignore
@@ -137,24 +135,6 @@ npm run dev
 npm run build
 ```
 
-## Postman-тесты
-
-Файлы:
-
-- `postman/EmailMarketing.postman_collection.json` — 52 запроса, 55 проверок;
-- `postman/EmailMarketing.postman_environment.json` — `baseUrl`, `apiKey`, `clickSigningKey`, `clickTargetUrl`;
-- `postman/README.md` — инструкция.
-
-Импортируйте collection и environment, заполните `baseUrl` (обычно `http://localhost:5118`), `apiKey` и `clickSigningKey` и запустите всю коллекцию по порядку папок. Коллекция создаёт тестовые данные, временно отключает воркер и восстанавливает настройки в конце.
-
-```powershell
-npx newman run postman/EmailMarketing.postman_collection.json `
-  -e postman/EmailMarketing.postman_environment.json `
-  --env-var baseUrl=http://localhost:5118 `
-  --env-var apiKey=replace-with-api-key `
-  --env-var clickSigningKey=replace-with-click-key
-```
-
 ## Backend API
 
 Префикс: `/api/email-marketing`. Административные методы требуют `X-Api-Key`, если ключ задан.
@@ -166,7 +146,7 @@ npx newman run postman/EmailMarketing.postman_collection.json `
 - Рассылки: `GET/POST /mailings`, `GET/PUT /mailings/{id}`, `POST /mailings/{id}/schedule|send-now|test|pause|resume|cancel`, `GET /mailings/{id}/statistics|recipients`
 - Настройки: `GET/PUT /settings`
 
-`GET /mailings/{id}/recipients` возвращает `publicToken` — его используют Postman-тесты для публичных ссылок.
+`GET /mailings/{id}/recipients` возвращает `publicToken` для публичных ссылок.
 
 Публичные эндпоинты (без API-ключа):
 
@@ -248,16 +228,13 @@ dotnet test
 
 .NET-тесты покрывают персонализацию, сегменты, очередь, повторы, паузу/отмену, трекинг, EF Core, SQL-трансляцию сегментов, `EmailMarketingClient`, SMTP через loopback, runtime-настройки и SHA-1 pinning сертификата.
 
-Postman-коллекция проверяет backend через HTTP: все CRUD-разделы, рассылки, настройки, публичный трекинг и отписку. Проверено через Newman: 52/52 запроса, 55/55 проверок, 0 ошибок.
-
 ## Инструкция / грабли
 
 - `EmailMarketing.Core` не ссылается на ASP.NET Core. HTTP-слой находится в `EmailMarketing.Backend`.
 - Контракты API лежат в `EmailMarketing.Core/Contracts/`; не возвращайте отдельную папку Contracts в Backend.
-- Для добавления HTTP-ресурса: контракт в Core/Contracts, endpoint в Backend/Endpoints, метод в Core/сервисе и `EmailMarketingClient`, запрос и проверки в Postman.
+- Для добавления HTTP-ресурса: контракт в Core/Contracts, endpoint в Backend/Endpoints, метод в Core/сервисе и `EmailMarketingClient`.
 - Backend должен запускаться раньше frontend. В dev-режиме Vite проксирует API на `localhost:5118`.
-- `X-Api-Key` должен совпадать в Backend, nginx/Vite-прокси и Postman. Frontend сам ключ не передаёт и не показывает.
-- Postman-коллекция меняет `EnableBackgroundWorker` и создаёт тестовые данные; запускайте её на тестовой БД и целиком.
+- `X-Api-Key` должен совпадать в Backend и nginx/Vite-прокси. Frontend сам ключ не передаёт и не показывает.
 - Для динамических сегментов на PostgreSQL запросы параметризованы; при добавлении поля или оператора обновите `SegmentField`, `SegmentMatcher` и `SegmentSqlFilterBuilder`.
 - `InitializeEmailMarketingDatabaseAsync` использует `EnsureCreated` и не обновляет существующую схему. Для production добавьте EF-миграции.
 - `PublicBaseUrl` должен быть внешне доступен, иначе ссылки трекинга будут вести на localhost.
