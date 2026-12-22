@@ -6,8 +6,9 @@ namespace EmailMarketing.Core;
 public static class ClickTrackingUrlBuilder
 {
     /// <summary>
-    /// Validates that a target link can be safely used in a redirect. Only absolute HTTP(S)
-    /// URLs are tracked; relative links, mailto:, tel: and other schemes are left untouched.
+    /// Проверяет, что целевая ссылка безопасна для редиректа. Отслеживаются только
+    /// абсолютные HTTP(S)-ссылки; относительные, mailto:, tel: и другие схемы
+    /// остаются без изменений.
     /// </summary>
     public static bool IsTrackableUrl(string? targetUrl)
     {

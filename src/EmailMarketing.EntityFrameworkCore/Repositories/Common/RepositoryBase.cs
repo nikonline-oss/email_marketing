@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore;
 namespace EmailMarketing.EntityFrameworkCore;
 
 /// <summary>
-/// Common CRUD base for aggregate repositories. Persistence providers supply
-/// the four storage primitives; aggregate repositories add domain queries and
-/// implement their aggregate-specific interface.
+/// Общая CRUD-база для агрегатных репозиториев. Провайдер хранилища
+/// предоставляет четыре примитива; агрегатные репозитории добавляют запросы
+/// предметной области и реализуют свой интерфейс.
 /// </summary>
 public abstract class RepositoryBase<TEntity>
     where TEntity : class, IEntity

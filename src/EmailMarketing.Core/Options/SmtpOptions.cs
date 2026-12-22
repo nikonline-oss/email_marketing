@@ -15,9 +15,10 @@ public sealed class SmtpOptions
     public string Password { get; set; } = string.Empty;
 
     /// <summary>
-    /// Optional SHA-1 thumbprint. When set, a certificate with this exact thumbprint is accepted
-    /// even if its chain is not trusted (for example, a self-signed internal SMTP server).
-    /// Hostname and certificate validity period are still checked.
+    /// Необязательный SHA-1 отпечаток. Если задан, сертификат с точно таким отпечатком
+    /// принимается, даже если его цепочка не доверена (например, внутренний
+    /// самоподписанный SMTP-сервер). Имя хоста и срок действия сертификата всё равно
+    /// проверяются.
     /// </summary>
     public string? TrustedCertificateThumbprint { get; set; }
 

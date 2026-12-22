@@ -41,7 +41,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       const body = await response.json();
       message = body.detail || body.title || message;
     } catch {
-      // Keep the generic HTTP status text.
+      // Оставляем общий текст HTTP-статуса.
     }
 
     throw new ApiError(response.status, message);

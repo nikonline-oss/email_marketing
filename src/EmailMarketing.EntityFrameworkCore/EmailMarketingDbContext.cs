@@ -28,8 +28,8 @@ public sealed class EmailMarketingDbContext : DbContext
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EmailMarketingDbContext).Assembly);
 
-        // PostgreSQL stores DateTimeOffset as timestamptz natively. Only the
-        // optional SQLite test provider needs the sortable-long conversion.
+        // PostgreSQL хранит DateTimeOffset как timestamptz нативно. Только
+        // необязательному SQLite-провайдеру в тестах нужна конвертация в сортируемый long.
         if (string.Equals(
                 Database.ProviderName,
                 "Microsoft.EntityFrameworkCore.Sqlite",

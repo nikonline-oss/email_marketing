@@ -142,9 +142,9 @@ public sealed class MailingService
         await _validator.ValidateForSendAsync(mailing, cancellationToken);
 
         mailing.Status = MailingStatus.Scheduled;
-        // PostgreSQL timestamptz accepts only UTC DateTimeOffset values. The API
-        // may receive a schedule with the client's local offset, so normalize
-        // the persisted value here instead of relying on the caller.
+        // PostgreSQL timestamptz принимает только UTC DateTimeOffset. API
+        // может получить расписание с локальным смещением клиента, поэтому
+        // нормализуем сохраняемое значение здесь, а не полагаемся на вызывающего.
         mailing.ScheduledAt = scheduledAt.ToUniversalTime();
         mailing.CompletedAt = null;
         mailing.LastError = null;
@@ -163,8 +163,8 @@ public sealed class MailingService
                 $"Only a draft or scheduled mailing can be sent. Current status: {mailing.Status}.");
         }
 
-        // Validate before claiming the mailing so a configuration error does not
-        // destroy a perfectly editable draft.
+        // Проверяем до захвата рассылки, чтобы ошибка конфигурации не
+        // испортила черновик, который ещё можно редактировать.
         await _validator.ValidateForSendAsync(mailing, cancellationToken);
         return await _dispatcher.StartNowAsync(id, cancellationToken);
     }

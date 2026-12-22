@@ -20,8 +20,9 @@ public static class SmtpCertificateValidator
             return false;
         }
 
-        // Pinning is a trust decision for the certificate chain only. It must not hide a
-        // hostname mismatch: the certificate still has to belong to the configured SMTP host.
+        // Pinning — это решение о доверии только к цепочке сертификата. Оно не должно
+        // скрывать несовпадение имени хоста: сертификат всё равно должен принадлежать
+        // настроенному SMTP-хосту.
         if ((errors & (SslPolicyErrors.RemoteCertificateNameMismatch |
                        SslPolicyErrors.RemoteCertificateNotAvailable)) != 0)
         {

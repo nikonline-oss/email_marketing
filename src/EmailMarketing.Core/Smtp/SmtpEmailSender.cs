@@ -107,7 +107,7 @@ public sealed class SmtpEmailSender : IEmailSender
                 }
                 catch
                 {
-                    // The message has already been sent or the connection is broken.
+                    // Письмо уже отправлено или соединение разорвано.
                 }
             }
         }

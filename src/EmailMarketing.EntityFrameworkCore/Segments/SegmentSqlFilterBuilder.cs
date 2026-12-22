@@ -7,9 +7,9 @@ internal sealed record SegmentSqlFilter(
     IReadOnlyList<NpgsqlParameter> Parameters);
 
 /// <summary>
-/// Translates dynamic segment rules into a parameterized PostgreSQL predicate.
-/// The in-memory <see cref="SegmentMatcher"/> remains the reference semantics
-/// for non-PostgreSQL test providers and for rule validation.
+/// Преобразует правила динамических сегментов в параметризованный предикат PostgreSQL.
+/// In-memory <see cref="SegmentMatcher"/> остаётся эталонной семантикой
+/// для не-PostgreSQL тестовых провайдеров и проверки правил.
 /// </summary>
 internal static class SegmentSqlFilterBuilder
 {

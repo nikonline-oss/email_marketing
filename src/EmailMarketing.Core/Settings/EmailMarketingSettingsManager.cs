@@ -3,9 +3,9 @@ using Microsoft.Extensions.Options;
 namespace EmailMarketing.Core;
 
 /// <summary>
-/// Holds the running option instance while allowing a persistent store to replace its values.
-/// Services keep referencing the same options object, so a successful save takes effect without
-/// rebuilding the service container.
+/// Хранит работающий экземпляр опций, позволяя постоянному хранилищу заменять их значения.
+/// Сервисы продолжают ссылаться на тот же объект, поэтому успешное сохранение применяется
+/// без пересборки DI-контейнера.
 /// </summary>
 public sealed class EmailMarketingSettingsManager
 {
@@ -66,9 +66,9 @@ public sealed class EmailMarketingSettingsManager
         target.DefaultFromName = source.DefaultFromName;
         target.AllowedFromEmails = source.AllowedFromEmails?.ToList() ?? [];
         target.PublicBaseUrl = source.PublicBaseUrl ?? string.Empty;
-        // These routes and the click-tracking signing key are bound when the API starts,
-        // so they stay owned by appsettings.json. The settings file may contain them,
-        // but loading must not replace the host configuration.
+        // Эти маршруты и ключ подписи click-ссылок привязаны при старте API,
+        // поэтому ими владеет appsettings.json. Файл настроек может их содержать,
+        // но загрузка не должна заменять конфигурацию хоста.
         target.OpenTrackingEnabled = source.OpenTrackingEnabled;
         target.ClickTrackingEnabled = source.ClickTrackingEnabled;
         target.RequireConsent = source.RequireConsent;

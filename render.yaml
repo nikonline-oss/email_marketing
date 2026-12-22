@@ -1,6 +1,6 @@
-# Blueprint for a free Render test deployment of the test backend.
-# Free Render web services cannot use outbound SMTP ports 25, 465 or 587.
-# Use an SMTP relay on port 2525 (for example Brevo) or a paid Render service.
+# Blueprint бесплатного тестового деплоя backend на Render.
+# Бесплатные web-сервисы Render не могут использовать исходящие SMTP-порты 25, 465 и 587.
+# Используйте SMTP-релей на порту 2525 (например, Brevo) или платный сервис Render.
 services:
   - type: web
     name: email-marketing-backend

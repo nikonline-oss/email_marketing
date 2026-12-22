@@ -58,7 +58,7 @@ internal static class PublicEndpoints
             }
             catch
             {
-                // An open tracking pixel must never break the email rendering.
+                // Пиксель открытия никогда не должен ломать отображение письма.
             }
 
             httpContext.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate, max-age=0";

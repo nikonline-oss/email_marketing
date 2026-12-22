@@ -1,8 +1,8 @@
 @host = http://localhost:5118
 @api = {{host}}/api/email-marketing
-@apiKey = local-email-marketing-api-key-2026
+@apiKey = change-me-api-key
 
-# 1. Campaign
+# 1. Кампания
 # @name createCampaign
 POST {{api}}/campaigns
 Content-Type: application/json
@@ -16,7 +16,7 @@ X-Api-Key: {{apiKey}}
 ###
 @campaignId = {{createCampaign.response.body.$.id}}
 
-# 2. Contacts
+# 2. Контакты
 # @name createContact
 POST {{api}}/contacts
 Content-Type: application/json
@@ -34,7 +34,7 @@ X-Api-Key: {{apiKey}}
 ###
 @contactId = {{createContact.response.body.$.id}}
 
-# 3. Static segment
+# 3. Статический сегмент
 # @name createSegment
 POST {{api}}/segments
 Content-Type: application/json
@@ -49,12 +49,12 @@ X-Api-Key: {{apiKey}}
 ###
 @segmentId = {{createSegment.response.body.$.id}}
 
-# 4. Add contact to segment
+# 4. Добавить контакт в сегмент
 POST {{api}}/segments/{{segmentId}}/contacts/{{contactId}}
 Accept: application/json
 X-Api-Key: {{apiKey}}
 
-### 5. Mailing with personalization and a required unsubscribe link
+### 5. Рассылка с персонализацией и обязательной ссылкой отписки
 # @name createMailing
 POST {{api}}/mailings
 Content-Type: application/json
@@ -79,7 +79,7 @@ X-Api-Key: {{apiKey}}
 ###
 @mailingId = {{createMailing.response.body.$.id}}
 
-# 6. Test send (requires a working SMTP server)
+# 6. Тестовая отправка (требуется работающий SMTP-сервер)
 POST {{api}}/mailings/{{mailingId}}/test
 Content-Type: application/json
 X-Api-Key: {{apiKey}}
@@ -92,22 +92,22 @@ X-Api-Key: {{apiKey}}
   }
 }
 
-### 7. Send now
+### 7. Отправить сейчас
 POST {{api}}/mailings/{{mailingId}}/send-now
 Accept: application/json
 X-Api-Key: {{apiKey}}
 
-### 8. Queue status
+### 8. Состояние очереди
 GET {{api}}/mailings/{{mailingId}}/recipients
 Accept: application/json
 X-Api-Key: {{apiKey}}
 
-### 9. Statistics
+### 9. Статистика
 GET {{api}}/mailings/{{mailingId}}/statistics
 Accept: application/json
 X-Api-Key: {{apiKey}}
 
-### 10. Global settings
+### 10. Глобальные настройки
 GET {{api}}/settings
 Accept: application/json
 X-Api-Key: {{apiKey}}

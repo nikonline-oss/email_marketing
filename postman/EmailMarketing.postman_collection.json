@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "8a8a2137-1ca1-44a2-b1a2-081fac69259c",
     "name": "EmailMarketing API - full tests",
-    "description": "End-to-end Postman tests for the EmailMarketing administrative API. Run the whole collection in order. The collection captures current settings, disables the background worker for deterministic mailing lifecycle tests, verifies public tracking endpoints, and restores settings at the end. It creates test data and does not delete it because the API has no delete endpoints. Use a test database. Requires a writable EmailMarketing settings file and a working SMTP server for the send-test request.",
+    "description": "Сквозные Postman-тесты административного API EmailMarketing. Запускайте всю коллекцию по порядку. Коллекция сохраняет текущие настройки, отключает фоновый воркер для детерминированной проверки жизненного цикла рассылки, проверяет публичные ссылки трекинга и восстанавливает настройки в конце. Она создаёт тестовые данные и не удаляет их, потому что в API нет delete-эндпоинтов. Используйте тестовую БД. Для запроса test-send требуются доступный для записи файл настроек EmailMarketing и работающий SMTP-сервер.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -1673,7 +1673,7 @@
           ]
         }
       ],
-      "description": "Administrative API calls. Every request sends X-Api-Key from the selected Postman environment."
+      "description": "Административные запросы API. Каждый запрос передаёт X-Api-Key из выбранного Postman environment."
     },
     {
       "name": "20 Public tracking",
@@ -1846,7 +1846,7 @@
           ]
         }
       ],
-      "description": "Public tracking endpoints do not require an API key."
+      "description": "Публичные эндпоинты трекинга не требуют API-ключ."
     },
     {
       "name": "30 Verification",
@@ -1952,7 +1952,7 @@
           ]
         }
       ],
-      "description": "Checks that public tracking calls changed the database through the API."
+      "description": "Проверяет, что публичные вызовы трекинга изменили данные в БД."
     },
     {
       "name": "40 Restore settings",
@@ -2005,7 +2005,7 @@
           ]
         }
       ],
-      "description": "Restores the background worker and all captured settings. Run this request if the collection was interrupted."
+      "description": "Восстанавливает фоновый воркер и все ранее сохранённые настройки. Выполните этот запрос, если коллекция была прервана."
     }
   ],
   "variable": [

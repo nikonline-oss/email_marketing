@@ -1,8 +1,8 @@
 namespace EmailMarketing.Core;
 
 /// <summary>
-/// In-process facade over the email-marketing services. It is intended for
-/// applications that host the module directly, without an HTTP API.
+/// In-process фасад над сервисами email-маркетинга. Предназначен для
+/// приложений, которые используют модуль напрямую, без HTTP API.
 /// </summary>
 public sealed class EmailMarketingClient
 {
@@ -32,7 +32,7 @@ public sealed class EmailMarketingClient
         _settings = settings;
     }
 
-    // Campaigns
+    // Кампании
 
     public async Task<List<CampaignResponse>> GetCampaignsAsync(CancellationToken cancellationToken = default) =>
         (await _campaigns.ListAsync(cancellationToken))
@@ -63,7 +63,7 @@ public sealed class EmailMarketingClient
             request.IsActive,
             cancellationToken));
 
-    // Contacts
+    // Контакты
 
     public async Task<List<ContactResponse>> GetContactsAsync(CancellationToken cancellationToken = default) =>
         (await _contacts.ListAsync(cancellationToken))
@@ -99,7 +99,7 @@ public sealed class EmailMarketingClient
             request.ConsentStatus,
             cancellationToken));
 
-    // Segments
+    // Сегменты
 
     public async Task<List<SegmentResponse>> GetSegmentsAsync(CancellationToken cancellationToken = default) =>
         (await _segments.ListAsync(cancellationToken))
@@ -151,7 +151,7 @@ public sealed class EmailMarketingClient
         CancellationToken cancellationToken = default) =>
         _segments.RemoveContactAsync(segmentId, contactId, cancellationToken);
 
-    // Templates
+    // Шаблоны
 
     public async Task<List<TemplateResponse>> GetTemplatesAsync(CancellationToken cancellationToken = default) =>
         (await _templates.ListAsync(cancellationToken))
@@ -187,7 +187,7 @@ public sealed class EmailMarketingClient
             request.Description,
             cancellationToken));
 
-    // Settings
+    // Настройки
 
     public Task<EmailMarketingSettingsResponse> GetSettingsAsync(
         CancellationToken cancellationToken = default) =>
@@ -202,7 +202,7 @@ public sealed class EmailMarketingClient
         return ToSettingsResponse(_settings.GetSnapshot());
     }
 
-    // Mailings
+    // Рассылки
 
     public async Task<List<MailingResponse>> GetMailingsAsync(
         Guid? campaignId = null,
@@ -275,8 +275,8 @@ public sealed class EmailMarketingClient
             .ToList();
 
     /// <summary>
-    /// Processes due scheduled mailings and pending recipients without the
-    /// background worker. Useful in console applications and custom schedulers.
+    /// Обрабатывает наступившие запланированные рассылки и ожидающих получателей без
+    /// фонового воркера. Полезно в консольных приложениях и собственных планировщиках.
     /// </summary>
     public Task<int> ProcessDueAsync(CancellationToken cancellationToken = default) =>
         _dispatcher.ProcessDueAsync(cancellationToken);

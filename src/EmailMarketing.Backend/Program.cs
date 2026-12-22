@@ -11,9 +11,9 @@ if (int.TryParse(port, out var portNumber) && portNumber is > 0 and <= 65535)
     builder.WebHost.UseUrls($"http://0.0.0.0:{portNumber}");
 }
 
-// Render provides the public URL of every web service. It is the correct
-// value for tracking links when EmailMarketing:PublicBaseUrl is not explicitly
-// supplied through the environment.
+// Render передаёт публичный URL каждого web-сервиса. Это правильное
+// значение для ссылок трекинга, если EmailMarketing:PublicBaseUrl
+// не задан явно через окружение.
 if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("EmailMarketing__PublicBaseUrl")))
 {
     var renderUrl = Environment.GetEnvironmentVariable("RENDER_EXTERNAL_URL");

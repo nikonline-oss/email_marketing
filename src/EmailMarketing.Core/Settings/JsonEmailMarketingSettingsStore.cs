@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace EmailMarketing.Core;
 
 /// <summary>
-/// Persists runtime settings as JSON. The file can contain SMTP credentials, so it must not be
-/// committed to source control or served by a web server.
+/// Сохраняет runtime-настройки в JSON. Файл может содержать SMTP-учётные данные,
+/// поэтому его нельзя коммитить в репозиторий или отдавать веб-сервером.
 /// </summary>
 public sealed class JsonEmailMarketingSettingsStore : IEmailMarketingSettingsStore
 {

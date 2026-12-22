@@ -44,9 +44,9 @@ public sealed class MailingDispatcher
     }
 
     /// <summary>
-    /// Starts a mailing explicitly: prepares the recipient queue and moves the
-    /// mailing to Sending. A background worker, or the next ProcessDueAsync call,
-    /// performs the actual delivery.
+    /// Запускает рассылку явно: готовит очередь получателей и переводит
+    /// её в Sending. Фактическую доставку выполняет фоновый воркер или
+    /// следующий вызов ProcessDueAsync.
     /// </summary>
     public async Task<Mailing> StartNowAsync(Guid mailingId, CancellationToken cancellationToken = default)
     {
@@ -80,9 +80,9 @@ public sealed class MailingDispatcher
     }
 
     /// <summary>
-    /// One background-worker iteration: prepares all due scheduled mailings and
-    /// sends due recipients of all mailings in Sending. Returns the number of
-    /// emails accepted by the transport during this iteration.
+    /// Одна итерация фонового воркера: готовит все наступившие запланированные
+    /// рассылки и отправляет готовых получателей всех рассылок в Sending. Возвращает
+    /// количество писем, принятых транспортом за итерацию.
     /// </summary>
     public async Task<int> ProcessDueAsync(CancellationToken cancellationToken = default)
     {

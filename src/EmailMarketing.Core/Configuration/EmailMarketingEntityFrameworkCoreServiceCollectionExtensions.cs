@@ -41,9 +41,9 @@ public static class EmailMarketingEntityFrameworkCoreServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Npgsql expects a key/value connection string, while hosted providers
-    /// commonly expose a postgresql:// URL. Convert that form without losing
-    /// URL-escaped credentials or the database name.
+    /// Npgsql ожидает строку подключения в формате «ключ=значение», а хостинги
+    /// часто предоставляют postgresql:// URL. Преобразуем такой формат без потери
+    /// URL-экранированных учётных данных и имени базы данных.
     /// </summary>
     private static string NormalizePostgresConnectionString(string connectionString)
     {
@@ -83,8 +83,8 @@ public static class EmailMarketingEntityFrameworkCoreServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Creates the email-marketing tables for the sample and small integrations.
-    /// Production applications can replace this with EF Core migrations.
+    /// Создаёт таблицы email-маркетинга для примера и небольших интеграций.
+    /// В production-приложениях это можно заменить на EF Core-миграции.
     /// </summary>
     public static async Task InitializeEmailMarketingDatabaseAsync(
         this IServiceProvider services,

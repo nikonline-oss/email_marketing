@@ -21,8 +21,8 @@ public sealed class EmailMarketingOptions
     public bool ClickTrackingEnabled { get; set; }
 
     /// <summary>
-    /// Secret used to sign click-tracking redirect URLs. Keep it out of source control.
-    /// Required when click tracking is enabled.
+    /// Секрет для подписи ссылок click-трекинга. Не храните его в исходниках.
+    /// Обязателен при включённом click-трекинге.
     /// </summary>
     public string ClickTrackingSigningKey { get; set; } = string.Empty;
 
