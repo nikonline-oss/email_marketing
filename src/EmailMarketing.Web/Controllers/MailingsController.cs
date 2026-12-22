@@ -1,6 +1,8 @@
+using System.Globalization;
 using EmailMarketing.AspNetCore;
 using EmailMarketing.Core;
 using EmailMarketing.Web.Clients;
+using EmailMarketing.Web.Helpers;
 using EmailMarketing.Web.Models;
 using EmailMarketing.Web.Security;
 using EmailMarketing.Web.ViewModels;
@@ -40,6 +42,82 @@ public sealed class MailingsController : EmailMarketingControllerBase
         }
 
         return View(model);
+    }
+
+    [HttpGet("Statuses")]
+    public async Task<IActionResult> Statuses(
+        [FromQuery] Guid? campaignId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var mailings = await Api.GetMailingsAsync(campaignId, cancellationToken);
+            var items = mailings.Select(ToStatusItem).ToList();
+            var activeCount = items.Count(item => IsActiveStatus(item.Status));
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+            return Json(new MailingStatusListViewModel(items, items.Count, activeCount));
+        }
+        catch (Exception exception) when (
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+        {
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+            return StatusCode(503, new { error = DescribeApiError(exception) });
+        }
+    }
+
+    [HttpGet("Live/{id:guid}")]
+    public async Task<IActionResult> Live(Guid id)
+    {
+        try
+        {
+            var cancellationToken = HttpContext.RequestAborted;
+            var mailingTask = Api.GetMailingAsync(id, cancellationToken);
+            var statisticsTask = Api.GetMailingStatisticsAsync(id, cancellationToken);
+            var recipientsTask = Api.GetMailingRecipientsAsync(id, cancellationToken);
+            await Task.WhenAll(mailingTask, statisticsTask, recipientsTask);
+
+            var mailing = await mailingTask;
+            var statistics = await statisticsTask;
+            var recipients = await recipientsTask;
+            var result = new MailingLiveViewModel(
+                mailing.Id,
+                mailing.Status.ToString(),
+                UiText.MailingStatusLabel(mailing.Status),
+                UiText.MailingStatusClass(mailing.Status),
+                UiText.FormatDate(mailing.ScheduledAt),
+                UiText.FormatDate(mailing.StartedAt),
+                UiText.FormatDate(mailing.CompletedAt),
+                mailing.ScheduledAt is null
+                    ? null
+                    : mailing.ScheduledAt.Value.ToLocalTime().ToString(
+                        "yyyy-MM-ddTHH:mm",
+                        CultureInfo.InvariantCulture),
+                mailing.LastError,
+                statistics,
+                recipients.Select(recipient => new MailingRecipientLiveViewModel(
+                    recipient.Id,
+                    recipient.Email,
+                    recipient.Name,
+                    recipient.Status.ToString(),
+                    UiText.RecipientStatusLabel(recipient.Status),
+                    UiText.RecipientStatusClass(recipient.Status),
+                    recipient.Attempts,
+                    UiText.FormatDate(recipient.SentAt),
+                    UiText.FormatDate(recipient.OpenedAt),
+                    recipient.ClickCount,
+                    recipient.ClickedAt is null ? null : UiText.FormatDate(recipient.ClickedAt),
+                    UiText.FormatDate(recipient.UnsubscribedAt),
+                    recipient.LastError)).ToList());
+
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+            return Json(result);
+        }
+        catch (Exception exception) when (
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+        {
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+            return StatusCode(503, new { error = DescribeApiError(exception) });
+        }
     }
 
     [HttpGet("Edit/{id:guid?}")]
@@ -388,6 +466,22 @@ public sealed class MailingsController : EmailMarketingControllerBase
             model.ErrorMessage = DescribeApiError(exception);
         }
     }
+
+    private static MailingStatusItemViewModel ToStatusItem(MailingResponse mailing) => new(
+        mailing.Id,
+        mailing.Status.ToString(),
+        UiText.MailingStatusLabel(mailing.Status),
+        UiText.MailingStatusClass(mailing.Status),
+        UiText.FormatDate(mailing.ScheduledAt),
+        UiText.FormatDate(mailing.StartedAt),
+        UiText.FormatDate(mailing.CompletedAt),
+        mailing.LastError);
+
+    private static bool IsActiveStatus(string status) =>
+        status is nameof(MailingStatus.Scheduled)
+            or nameof(MailingStatus.Preparing)
+            or nameof(MailingStatus.Sending)
+            or nameof(MailingStatus.Paused);
 
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

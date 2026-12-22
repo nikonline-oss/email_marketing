@@ -866,3 +866,57 @@ textarea.form-control {
         grid-template-columns: 120px minmax(0, 1fr) 48px;
     }
 }
+
+[hidden] {
+    display: none !important;
+}
+
+.live-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #166534;
+    font-size: 0.72rem;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+    animation: em-live-pulse 1.6s ease-in-out infinite;
+}
+
+.live-indicator.is-error {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.live-indicator.is-error .live-dot {
+    background: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16);
+    animation: none;
+}
+
+@keyframes em-live-pulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.35;
+        transform: scale(0.8);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-dot {
+        animation: none;
+    }
+}

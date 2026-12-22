@@ -3,6 +3,12 @@
     ViewData["Title"] = Model.Mailing?.Name ?? "Рассылка";
     var mailing = Model.Mailing;
     var canEdit = RoleAccess.CanEdit(User);
+    var hasMailingActions = mailing is not null &&
+        mailing.Status is MailingStatus.Draft
+            or MailingStatus.Scheduled
+            or MailingStatus.Preparing
+            or MailingStatus.Sending
+            or MailingStatus.Paused;
 }
 
 @if (Model.ErrorMessage is not null)
@@ -23,6 +29,7 @@
 }
 else
 {
+    <div data-mailing-live data-mailing-id="@mailing.Id" data-live-interval="3000">
     <div class="panel">
         <div class="panel-header">
             <div>
@@ -31,7 +38,8 @@ else
                 <p class="panel-subtitle">@mailing.Subject</p>
             </div>
             <div class="action-row">
-                <span class="status-badge @UiText.MailingStatusClass(mailing.Status)">
+                <partial name="_LiveIndicator" />
+                <span class="status-badge @UiText.MailingStatusClass(mailing.Status)" data-mailing-status="@mailing.Id">
                     @UiText.MailingStatusLabel(mailing.Status)
                 </span>
                 <a class="btn btn-sm btn-light" asp-controller="Mailings" asp-action="Index">К списку</a>
@@ -53,15 +61,15 @@ else
             </div>
             <div>
                 <dt>Запланирована</dt>
-                <dd>@UiText.FormatDate(mailing.ScheduledAt)</dd>
+                <dd data-mailing-field="scheduledAt">@UiText.FormatDate(mailing.ScheduledAt)</dd>
             </div>
             <div>
                 <dt>Старт отправки</dt>
-                <dd>@UiText.FormatDate(mailing.StartedAt)</dd>
+                <dd data-mailing-field="startedAt">@UiText.FormatDate(mailing.StartedAt)</dd>
             </div>
             <div>
                 <dt>Завершена</dt>
-                <dd>@UiText.FormatDate(mailing.CompletedAt)</dd>
+                <dd data-mailing-field="completedAt">@UiText.FormatDate(mailing.CompletedAt)</dd>
             </div>
         </dl>
 
@@ -84,61 +92,53 @@ else
             }
         </div>
 
-        @if (!string.IsNullOrWhiteSpace(mailing.LastError))
-        {
-            <div class="alert alert-warning mt-3 mb-0" role="alert">
-                <strong>Последняя ошибка:</strong> @mailing.LastError
-            </div>
-        }
+        <div class="alert alert-warning mt-3 mb-0" role="alert" data-mailing-error
+             hidden="@(string.IsNullOrWhiteSpace(mailing.LastError) ? "hidden" : null)">
+            <strong>Последняя ошибка:</strong> <span data-mailing-error-text>@mailing.LastError</span>
+        </div>
 
         @if (canEdit)
         {
-            <div class="action-row mt-4">
-                @if (mailing.Status == MailingStatus.Draft)
-            {
-                <a class="btn btn-sm btn-outline-secondary" asp-controller="Mailings" asp-action="Edit" asp-route-id="@mailing.Id">Редактировать</a>
-            }
+            <div class="action-row mt-4" data-mailing-actions hidden="@(hasMailingActions ? null : "hidden")">
+                <a class="btn btn-sm btn-outline-secondary" asp-controller="Mailings" asp-action="Edit" asp-route-id="@mailing.Id"
+                   data-action="edit" hidden="@(mailing.Status == MailingStatus.Draft ? null : "hidden")">Редактировать</a>
 
-            @if (mailing.Status is MailingStatus.Draft or MailingStatus.Scheduled)
-            {
-                <form method="post" asp-controller="Mailings" asp-action="Schedule" asp-route-id="@mailing.Id" class="inline-form">
+                <form method="post" asp-controller="Mailings" asp-action="Schedule" asp-route-id="@mailing.Id"
+                      class="inline-form" data-action="schedule"
+                      hidden="@(mailing.Status is MailingStatus.Draft or MailingStatus.Scheduled ? null : "hidden")">
                     <input class="form-control form-control-sm" type="datetime-local" asp-for="ScheduledAtLocal"
-                           asp-format="{0:yyyy-MM-ddTHH:mm}" aria-label="Дата и время запуска" />
-                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                           asp-format="{0:yyyy-MM-ddTHH:mm}" aria-label="Дата и время запуска" data-mailing-schedule-input />
+                    <button type="submit" class="btn btn-sm btn-outline-primary" data-schedule-submit>
                         @(mailing.Status == MailingStatus.Scheduled ? "Перенести" : "Запланировать")
                     </button>
                 </form>
 
-                <form method="post" asp-controller="Mailings" asp-action="SendNow" asp-route-id="@mailing.Id">
+                <form method="post" asp-controller="Mailings" asp-action="SendNow" asp-route-id="@mailing.Id"
+                      data-action="send-now"
+                      hidden="@(mailing.Status is MailingStatus.Draft or MailingStatus.Scheduled ? null : "hidden")">
                     <button type="submit" class="btn btn-sm btn-primary">Отправить сейчас</button>
                 </form>
-            }
 
-            @if (mailing.Status == MailingStatus.Sending)
-            {
-                <form method="post" asp-controller="Mailings" asp-action="Pause" asp-route-id="@mailing.Id">
+                <form method="post" asp-controller="Mailings" asp-action="Pause" asp-route-id="@mailing.Id"
+                      data-action="pause"
+                      hidden="@(mailing.Status == MailingStatus.Sending ? null : "hidden")">
                     <button type="submit" class="btn btn-sm btn-outline-primary">Пауза</button>
                 </form>
-            }
 
-            @if (mailing.Status == MailingStatus.Paused)
-            {
-                <form method="post" asp-controller="Mailings" asp-action="Resume" asp-route-id="@mailing.Id">
+                <form method="post" asp-controller="Mailings" asp-action="Resume" asp-route-id="@mailing.Id"
+                      data-action="resume"
+                      hidden="@(mailing.Status == MailingStatus.Paused ? null : "hidden")">
                     <button type="submit" class="btn btn-sm btn-primary">Продолжить</button>
                 </form>
-            }
 
-            @if (mailing.Status is MailingStatus.Draft or MailingStatus.Scheduled or MailingStatus.Sending or MailingStatus.Paused)
-            {
-                <form method="post" asp-controller="Mailings" asp-action="Cancel" asp-route-id="@mailing.Id" data-confirm="Отменить рассылку?">
+                <form method="post" asp-controller="Mailings" asp-action="Cancel" asp-route-id="@mailing.Id"
+                      data-confirm="Отменить рассылку?" data-action="cancel"
+                      hidden="@(mailing.Status is MailingStatus.Draft or MailingStatus.Scheduled or MailingStatus.Sending or MailingStatus.Paused ? null : "hidden")">
                     <button type="submit" class="btn btn-sm btn-outline-danger">Отменить</button>
                 </form>
-            }
 
-                @if (mailing.Status is MailingStatus.Preparing)
-                {
-                    <span class="small-muted">Идёт подготовка очереди получателей…</span>
-                }
+                <span class="small-muted" data-action="preparing"
+                      hidden="@(mailing.Status == MailingStatus.Preparing ? null : "hidden")">Идёт подготовка очереди получателей…</span>
             </div>
         }
     </div>
@@ -197,19 +197,18 @@ else
         <div class="panel-header">
             <div>
                 <h2 class="panel-title">Очередь получателей</h2>
-                <p class="panel-subtitle">Всего строк: @Model.Recipients.Count</p>
+                <p class="panel-subtitle">Всего строк: <span data-recipient-count>@Model.Recipients.Count</span></p>
             </div>
         </div>
 
-        @if (Model.Recipients.Count == 0)
-        {
+        <div data-recipients-empty hidden="@(Model.Recipients.Count > 0 ? "hidden" : null)">
             <div class="empty-state">
                 <strong>Очередь пока пуста</strong>
                 Она появится после запуска рассылки.
             </div>
-        }
-        else
-        {
+        </div>
+
+        <div data-recipients-table hidden="@(Model.Recipients.Count == 0 ? "hidden" : null)">
             <div class="table-wrap">
                 <table class="table table-hover mb-0">
                     <thead>
@@ -224,7 +223,7 @@ else
                             <th>Ошибка</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody data-recipient-rows>
                         @foreach (var recipient in Model.Recipients)
                         {
                             <tr>
@@ -257,7 +256,7 @@ else
                     </tbody>
                 </table>
             </div>
-        }
+        </div>
     </section>
 
     <section class="panel">
@@ -276,6 +275,7 @@ else
             <pre class="code-preview mt-2">@mailing.HtmlBody</pre>
         </details>
     </section>
+    </div>
 }
 
 

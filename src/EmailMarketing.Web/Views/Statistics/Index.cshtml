@@ -98,13 +98,16 @@
     }
 </section>
 
-<section class="panel">
+<section class="panel" data-mailings-live data-campaign-id="@Model.CampaignId" data-live-interval="5000">
     <div class="panel-header">
         <div>
             <h2 class="panel-title">По рассылкам</h2>
             <p class="panel-subtitle">Доставка, открытия, переходы по ссылкам и отписки по каждой рассылке.</p>
         </div>
-        <a class="btn btn-sm btn-light" asp-controller="Mailings" asp-action="Index">К списку рассылок</a>
+        <div class="action-row">
+            <partial name="_LiveIndicator" />
+            <a class="btn btn-sm btn-light" asp-controller="Mailings" asp-action="Index">К списку рассылок</a>
+        </div>
     </div>
 
     @if (Model.Rows.Count == 0)
@@ -137,7 +140,7 @@
                         var delivery = UiText.Percent(row.Statistics.Sent, row.Statistics.Total);
                         var opens = UiText.Percent(row.Statistics.Opened, row.Statistics.Sent);
                         var clicks = UiText.Percent(row.Statistics.Clicked, row.Statistics.Sent);
-                        <tr>
+                        <tr data-mailing-row="@row.Mailing.Id">
                             <td>
                                 <a asp-controller="Mailings" asp-action="Details" asp-route-id="@row.Mailing.Id" class="fw-semibold text-decoration-none">
                                     @row.Mailing.Name
@@ -146,7 +149,7 @@
                             </td>
                             <td>@(row.Campaign?.Name ?? "—")</td>
                             <td>
-                                <span class="status-badge @UiText.MailingStatusClass(row.Mailing.Status)">
+                                <span class="status-badge @UiText.MailingStatusClass(row.Mailing.Status)" data-mailing-status="@row.Mailing.Id">
                                     @UiText.MailingStatusLabel(row.Mailing.Status)
                                 </span>
                             </td>

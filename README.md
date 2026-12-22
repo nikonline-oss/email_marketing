@@ -21,6 +21,7 @@
 - EF Core PostgreSQL-хранилище с таблицами `em_*` (Npgsql, нативные `timestamptz`).
 - Minimal API для управления рассылками.
 - Веб-модуль администрирования: дашборд, просмотр статистики, кампании, контакты, сегменты, шаблоны, рассылки, очередь получателей, тестовая отправка и запуск.
+- Автообновление статусов рассылок, получателей и счётчиков без перезагрузки страницы: 3 секунды на карточке рассылки, 5 секунд в списках, дашборде и статистике. Индикатор показывает «Автообновление» или «Нет связи».
 - Вход в веб-модуль с ролями `Admin`, `Marketer` и `Viewer`, управление пользователями и паролями.
 - Редактируемые глобальные настройки: SMTP, отправитель, `PublicBaseUrl`, трекинг, согласие, лимиты очереди и фоновый воркер.
 - Защита административного API общим ключом `X-Api-Key`.
@@ -95,6 +96,7 @@ projects/email-marketing/
 - **Архитектура в целом — MVC с сервисным слоем** (его также называют многослойной/N-tier): `Controller → API client → API endpoint → Core service → repository → EF Core`. В тестах последний слой заменяется InMemory-реализациями тех же интерфейсов.
 - **Веб-модуль — отдельный клиент API.** Контроллеры вызывают `EmailMarketingApiClient` и не работают с БД и воркером напрямую.
 - **Поток запроса:** `endpoint → service → агрегатный репозиторий → EF Core` (в тестах — InMemory). Фоновая отправка: `EmailMarketingBackgroundService → MailingDispatcher → MailingService/MailingValidator/EmailTemplateRenderer → IEmailSender`.
+- **Live-статусы на веб-страницах.** Браузер опрашивает только Web-эндпоинты `/Mailings/Statuses` и `/Mailings/Live/{id}`; Web-контроллер сам обращается к API с `X-Api-Key`, поэтому ключ не попадает в браузер. JS лежит в `wwwroot/js/live-status.js`, индикатор — в `Views/Shared/_LiveIndicator.cshtml`.
 - **Namespaces корневые, но модели теперь в `EmailMarketing.EntityFrameworkCore`.** Сервисы и настройки остаются в `EmailMarketing.Core`, API-контракты — в `EmailMarketing.AspNetCore`, представления — в `EmailMarketing.Web.*`. Потребителям моделей нужен `using EmailMarketing.EntityFrameworkCore;`.
 - Каждый сервис зависит только от нужных ему агрегатных интерфейсов: например, `MailingService` получает `IMailingRepository`, `IMailingRecipientRepository` и `IEmailTemplateRepository`.
 
@@ -625,6 +627,7 @@ dotnet test
 - Вся DI-регистрация и инициализация БД лежат в `EmailMarketing.Core/Configuration`: `AddEmailMarketingCore`, `AddEmailMarketingEntityFrameworkCore`, `InitializeEmailMarketingDatabaseAsync`, `AddEmailMarketingJsonSettings`. В EF-проекте нет папки `Configuration`; там только `Configurations/` с `IEntityTypeConfiguration`.
 - Все API-контракты лежат только в `EmailMarketing.AspNetCore/Contracts/`, все endpoint-классы и `MapEmailMarketingApi` — только в `Endpoints/`. Не возвращайте ресурсные папки `Campaigns/`, `Contacts/` и т. п.
 - В Razor-формах, если у `input`/`select` задан явный `id`, у `<label>` нельзя оставлять `asp-for`: tag helper сгенерирует `for` по имени модели, и он не совпадёт с `id`. Используйте `for="ваш-id"`. Для `readonly`-полей в режиме редактирования сохраняйте тот же `id`, который ожидает label. Это устраняет предупреждение DevTools `Incorrect use of <label for=FORM_ELEMENT>`.
+- Live-статусы: один poller на страницу (JS ищет `[data-mailing-live]` или `[data-mailings-live]`); адаптивный интервал задаётся через `data-live-interval`. При добавлении нового статуса или действия обновите `data-action` в Razor и карту `toggleAction(...)` в `wwwroot/js/live-status.js`. Не дублируйте `data-mailings-live` на нескольких контейнерах одной страницы. Опрос приостанавливается в скрытой вкладке.
 - Namespace моделей — `EmailMarketing.EntityFrameworkCore`. В Core, AspNetCore, Web и тестах он подключён через `GlobalUsings.cs`; в Razor-представлениях — через `_ViewImports.cshtml`. Полностью квалифицированные ссылки вида `EmailMarketing.Core.Campaign` больше не компилируются.
 - После переноса типов между проектами обязательно запускайте `dotnet clean` перед `dotnet build`. Инкрементальная сборка может использовать старые `bin`/`obj` и показать успешный результат, хотя чистый проект не собирается.
 - Версии `Microsoft.Extensions.*` в Core должны быть не ниже версий, которые приходят через EF Core (сейчас 10.0.15), иначе restore падает с NU1605.

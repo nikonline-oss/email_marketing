@@ -1,4 +1,4 @@
-﻿@model MailingIndexViewModel
+@model MailingIndexViewModel
 @{
     ViewData["Title"] = "Рассылки";
     var canEdit = RoleAccess.CanEdit(User);
@@ -9,13 +9,14 @@
     <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
 }
 
-<div class="panel">
+<div class="panel" data-mailings-live data-campaign-id="@Model.CampaignId" data-live-interval="5000">
     <div class="panel-header">
         <div>
             <h2 class="panel-title">Все рассылки</h2>
             <p class="panel-subtitle">Черновики, запланированные и уже отправленные письма.</p>
         </div>
         <div class="action-row">
+            <partial name="_LiveIndicator" />
             <form method="get" class="inline-form">
                 <select name="CampaignId" class="form-select form-select-sm" aria-label="Фильтр по кампании">
                     <option value="">Все кампании</option>
@@ -60,7 +61,7 @@
                 <tbody>
                     @foreach (var mailing in Model.Mailings)
                     {
-                        <tr>
+                        <tr data-mailing-row="@mailing.Id">
                             <td>
                                 <a asp-controller="Mailings" asp-action="Details" asp-route-id="@mailing.Id" class="fw-semibold text-decoration-none">
                                     @mailing.Name
@@ -69,17 +70,17 @@
                             </td>
                             <td>@(Model.CampaignNames.TryGetValue(mailing.CampaignId, out var campaignName) ? campaignName : "—")</td>
                             <td>
-                                <span class="status-badge @UiText.MailingStatusClass(mailing.Status)">
+                                <span class="status-badge @UiText.MailingStatusClass(mailing.Status)" data-mailing-status="@mailing.Id">
                                     @UiText.MailingStatusLabel(mailing.Status)
                                 </span>
                             </td>
-                            <td class="nowrap">@(mailing.ScheduledAt is null ? "—" : UiText.FormatDate(mailing.ScheduledAt))</td>
+                            <td class="nowrap" data-mailing-field="scheduledAt">@(mailing.ScheduledAt is null ? "—" : UiText.FormatDate(mailing.ScheduledAt))</td>
                             <td class="nowrap">@UiText.FormatDate(mailing.CreatedAt)</td>
                             <td class="table-actions">
                                 <a class="btn btn-sm btn-outline-secondary" asp-controller="Mailings" asp-action="Details" asp-route-id="@mailing.Id">Открыть</a>
                                 @if (canEdit && mailing.Status == MailingStatus.Draft)
                                 {
-                                    <a class="btn btn-sm btn-outline-primary" asp-controller="Mailings" asp-action="Edit" asp-route-id="@mailing.Id">Изменить</a>
+                                    <a class="btn btn-sm btn-outline-primary" asp-controller="Mailings" asp-action="Edit" asp-route-id="@mailing.Id" data-mailing-edit>Изменить</a>
                                 }
                             </td>
                         </tr>
