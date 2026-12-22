@@ -34,9 +34,9 @@ public sealed class EntityFrameworkSegmentRepository
     {
         if (segment.Kind == SegmentKind.Dynamic)
         {
-            var contacts = await Db.Contacts.AsNoTracking().ToListAsync(cancellationToken);
+            var contacts = await ResolveDynamicContactsAsync(segment, cancellationToken);
+
             return contacts
-                .Where(item => SegmentMatcher.Matches(item, segment.Rules))
                 .OrderBy(item => item.Email, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
@@ -56,6 +56,27 @@ public sealed class EntityFrameworkSegmentRepository
             .AsNoTracking()
             .Where(item => contactIds.Contains(item.Id))
             .OrderBy(item => item.Email)
+            .ToListAsync(cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<Contact>> ResolveDynamicContactsAsync(
+        Segment segment,
+        CancellationToken cancellationToken)
+    {
+        if (!Db.Database.IsNpgsql())
+        {
+            var contacts = await Db.Contacts.AsNoTracking().ToListAsync(cancellationToken);
+            return contacts
+                .Where(item => SegmentMatcher.Matches(item, segment.Rules))
+                .ToList();
+        }
+
+        var filter = SegmentSqlFilterBuilder.Build(segment.Rules);
+        var sql = $"SELECT * FROM em_contacts c WHERE {filter.WhereSql}";
+
+        return await Db.Contacts
+            .FromSqlRaw(sql, filter.Parameters.Cast<object>().ToArray())
+            .AsNoTracking()
             .ToListAsync(cancellationToken);
     }
 

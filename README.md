@@ -28,7 +28,7 @@
 - Редактируемые глобальные настройки: SMTP, отправитель, `PublicBaseUrl`, трекинг, согласие, лимиты очереди и фоновый воркер.
 - Точечное доверие самоподписанному SMTP-сертификату по его SHA-1 отпечатку.
 - Готовый новогодний HTML-шаблон письма с текстовой версией и превью — в `docs/email-templates/`.
-- 40 автотестов, включая in-process фасад, репозитории и реальную отправку в тестовый SMTP-сервер на loopback.
+- 44 автотеста, включая in-process фасад, репозитории, SQL-трансляцию сегментов и реальную отправку в тестовый SMTP-сервер на loopback.
 
 ## Структура
 
@@ -53,7 +53,7 @@ projects/email-marketing/
 │  │  ├─ Errors/             # EmailMarketingException, EmailMarketingErrorKind
 │  │  ├─ Models/             # сущности, enum'ы и SegmentMembership
 │  │  ├─ Repositories/       # RepositoryBase<T>, EntityFrameworkRepositoryBase<T> и EF-репозитории
-│  │  ├─ Services/           # SegmentMatcher
+│  │  ├─ Segments/           # SegmentMatcher, SegmentField и SQL-трансляция правил
 │  │  └─ EmailMarketingDbContext.cs
 │  └─ EmailMarketing.Web/    # пример MVC-админки + Dockerfile
 │     ├─ Controllers/        # MVC-контроллеры, используют EmailMarketingClient
@@ -91,6 +91,7 @@ projects/email-marketing/
 - **Веб-модуль встраивает ядро.** Он сам открывает PostgreSQL, запускает фоновый воркер и публичные endpoint'ы отписки/трекинга. Отдельный процесс API не нужен.
 - **Поток запроса:** `controller → EmailMarketingClient → service → агрегатный репозиторий → EF Core` (в тестах — InMemory). Фоновая отправка: `EmailMarketingBackgroundService → MailingDispatcher → MailingService/MailingValidator/EmailTemplateRenderer → IEmailSender`.
 - **Live-статусы.** Браузер опрашивает Web-эндпоинты `/Mailings/Statuses` и `/Mailings/Live/{id}`. Они вызывают `EmailMarketingClient` в том же процессе. JS лежит в `wwwroot/js/live-status.js`, индикатор — в `Views/Shared/_LiveIndicator.cshtml`.
+- **Динамические сегменты.** На PostgreSQL правила транслируются в параметризованный SQL (`SegmentSqlFilterBuilder`), и фильтрация идёт в БД: в память приложения попадают только подходящие контакты. `SegmentMatcher` остаётся эталонной семантикой, используется для валидации правил и как fallback для не-PostgreSQL провайдеров (например, SQLite в тестах). Парсинг полей общий — `SegmentField`.
 - **Namespaces корневые, но модели лежат в `EmailMarketing.EntityFrameworkCore`.** Сервисы, настройки, контракты и `EmailMarketingClient` — в `EmailMarketing.Core`, представления — в `EmailMarketing.Web.*`. Потребителям моделей нужен `using EmailMarketing.EntityFrameworkCore;`.
 - **Scoped DbContext.** В одном HTTP-запросе нельзя параллельно вызывать несколько сервисов через `Task.WhenAll` — они используют один scoped `EmailMarketingDbContext`. В Web-контроллерах запросы выполняются последовательно; для параллельной работы создавайте отдельные scope.
 
@@ -552,6 +553,7 @@ dotnet test
 - персонализацию и HTML-экранирование;
 - подстановку атрибутов и футера;
 - статические и динамические сегменты;
+- SQL-трансляцию правил динамических сегментов;
 - фильтрацию очереди, повторы, паузу, продолжение, отмену;
 - отмену во время доставки;
 - открытия, переходы по подписанным ссылкам и отписку;
@@ -568,7 +570,9 @@ dotnet test
 
 ## Инструкция / грабли
 
-- Модели, enum'ы, контракты репозиториев, `EmailMarketingException`/`EmailMarketingErrorKind` и `SegmentMatcher` лежат в `EmailMarketing.EntityFrameworkCore`. Направление зависимостей: `Web → Core → EF`; EF-проект на Core ссылаться не должен.
+- Модели, enum'ы, контракты репозиториев, `EmailMarketingException`/`EmailMarketingErrorKind`, `SegmentMatcher` и SQL-трансляция сегментов лежат в `EmailMarketing.EntityFrameworkCore`. Направление зависимостей: `Web → Core → EF`; EF-проект на Core ссылаться не должен.
+- Динамические сегменты на PostgreSQL фильтруются в БД через `SegmentSqlFilterBuilder`; на других провайдерах — в памяти через `SegmentMatcher`. При добавлении нового поля или оператора обновите `SegmentField`, `SegmentMatcher` и `SegmentSqlFilterBuilder`, иначе поведение PostgreSQL и fallback разойдётся. SQL-значения передаются только параметрами; `attr:`-ключи ищутся без учёта регистра через `jsonb_each_text`.
+- `Contact.Attributes` по-прежнему хранится в `AttributesJson` как текст, но PostgreSQL-запрос динамического сегмента кастует его к `jsonb`. Если перейдёте на колонку `jsonb` и GIN-индекс, согласуйте SQL-трансляцию и схему, помня, что `EnsureCreated` не меняет существующую БД.
 - Вся DI-регистрация и инициализация БД лежат в `EmailMarketing.Core/Configuration`: `AddEmailMarketingCore`, `AddEmailMarketingEntityFrameworkCore`, `InitializeEmailMarketingDatabaseAsync`, `AddEmailMarketingJsonSettings`. В EF-проекте только `Configurations/` с `IEntityTypeConfiguration`.
 - `EmailMarketing.AspNetCore` и `EmailMarketing.Api` удалены. Не возвращайте отдельный HTTP-хост и не добавляйте API-ключ: управление идёт через `EmailMarketingClient`/сервисы в процессе.
 - Request/response-модели, `EmailMessage` и модели рендеринга лежат в `EmailMarketing.Core/Contracts/`, а методы-фасады — в `EmailMarketing.Core/Services/EmailMarketingClient.cs`. При добавлении нового метода сначала добавьте его в сервис, затем в `EmailMarketingClient` (при необходимости).

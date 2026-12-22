@@ -27,7 +27,7 @@ public static class SegmentMatcher
             throw EmailMarketingException.Validation("Segment rule field is required.");
         }
 
-        if (!TryGetFieldValue(new Contact(), rule.Field, out _))
+        if (!SegmentField.TryParse(rule.Field, out _))
         {
             throw EmailMarketingException.Validation(
                 $"Unknown segment rule field '{rule.Field}'. Use name, email, id, consent, unsubscribed, blacklisted or attr:<key>.");
@@ -67,72 +67,26 @@ public static class SegmentMatcher
 
     private static bool TryGetFieldValue(Contact contact, string field, out string? value)
     {
-        var normalized = field.Trim();
-
-        if (normalized.Equals("name", StringComparison.OrdinalIgnoreCase))
+        if (!SegmentField.TryParse(field, out var parsed))
         {
-            value = contact.Name;
-            return true;
+            value = null;
+            return false;
         }
 
-        if (normalized.Equals("email", StringComparison.OrdinalIgnoreCase))
+        value = parsed.Kind switch
         {
-            value = contact.Email;
-            return true;
-        }
+            SegmentFieldKind.Name => contact.Name,
+            SegmentFieldKind.Email => contact.Email,
+            SegmentFieldKind.Id => contact.Id.ToString("D"),
+            SegmentFieldKind.ConsentStatus => contact.ConsentStatus.ToString(),
+            SegmentFieldKind.Unsubscribed => contact.IsUnsubscribed ? "true" : "false",
+            SegmentFieldKind.Blacklisted => contact.IsBlacklisted ? "true" : "false",
+            SegmentFieldKind.Attribute => contact.Attributes.TryGetValue(parsed.AttributeKey!, out var attributeValue)
+                ? attributeValue
+                : null,
+            _ => null
+        };
 
-        if (normalized.Equals("id", StringComparison.OrdinalIgnoreCase))
-        {
-            value = contact.Id.ToString("D");
-            return true;
-        }
-
-        if (normalized.Equals("consent", StringComparison.OrdinalIgnoreCase) ||
-            normalized.Equals("consentstatus", StringComparison.OrdinalIgnoreCase))
-        {
-            value = contact.ConsentStatus.ToString();
-            return true;
-        }
-
-        if (normalized.Equals("unsubscribed", StringComparison.OrdinalIgnoreCase))
-        {
-            value = contact.IsUnsubscribed ? "true" : "false";
-            return true;
-        }
-
-        if (normalized.Equals("blacklisted", StringComparison.OrdinalIgnoreCase))
-        {
-            value = contact.IsBlacklisted ? "true" : "false";
-            return true;
-        }
-
-        if (normalized.StartsWith("attr:", StringComparison.OrdinalIgnoreCase))
-        {
-            var key = normalized["attr:".Length..].Trim();
-            if (key.Length == 0)
-            {
-                value = null;
-                return false;
-            }
-
-            value = contact.Attributes.TryGetValue(key, out var attributeValue) ? attributeValue : null;
-            return true;
-        }
-
-        if (normalized.StartsWith("attribute:", StringComparison.OrdinalIgnoreCase))
-        {
-            var key = normalized["attribute:".Length..].Trim();
-            if (key.Length == 0)
-            {
-                value = null;
-                return false;
-            }
-
-            value = contact.Attributes.TryGetValue(key, out var attributeValue) ? attributeValue : null;
-            return true;
-        }
-
-        value = null;
-        return false;
+        return true;
     }
 }
