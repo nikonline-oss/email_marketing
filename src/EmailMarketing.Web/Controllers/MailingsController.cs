@@ -12,7 +12,7 @@ namespace EmailMarketing.Web.Controllers;
 [Route("Mailings")]
 public sealed class MailingsController : EmailMarketingControllerBase
 {
-    public MailingsController(EmailMarketingClient client)
+    public MailingsController(EmailMarketingApiClient client)
         : base(client)
     {
     }
@@ -30,7 +30,7 @@ public sealed class MailingsController : EmailMarketingControllerBase
             model.Mailings = await Client.GetMailingsAsync(campaignId, cancellationToken);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -52,7 +52,7 @@ public sealed class MailingsController : EmailMarketingControllerBase
             return Json(new MailingStatusListViewModel(items, items.Count, activeCount));
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
             return StatusCode(503, new { error = DescribeError(exception) });
@@ -102,7 +102,7 @@ public sealed class MailingsController : EmailMarketingControllerBase
             return Json(result);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
             return StatusCode(503, new { error = DescribeError(exception) });
@@ -153,7 +153,7 @@ public sealed class MailingsController : EmailMarketingControllerBase
             };
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -218,7 +218,7 @@ public sealed class MailingsController : EmailMarketingControllerBase
                 "Черновик рассылки сохранён.");
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             ModelState.AddModelError(string.Empty, DescribeError(exception));
             await LoadSupportAsync(model);
@@ -253,7 +253,7 @@ public sealed class MailingsController : EmailMarketingControllerBase
             model.ScheduledAtLocal = model.Mailing.ScheduledAt?.ToLocalTime().DateTime;
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -332,7 +332,7 @@ public sealed class MailingsController : EmailMarketingControllerBase
             TempData["Success"] = "Тестовое письмо отправлено. Проверьте Mailpit.";
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             TempData["Error"] = DescribeError(exception);
         }
@@ -351,7 +351,7 @@ public sealed class MailingsController : EmailMarketingControllerBase
             TempData["Success"] = successMessage;
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             TempData["Error"] = DescribeError(exception);
         }
@@ -437,7 +437,7 @@ public sealed class MailingsController : EmailMarketingControllerBase
             model.Segments = await Client.GetSegmentsAsync(cancellationToken);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }

@@ -10,7 +10,7 @@ namespace EmailMarketing.Web.Controllers;
 [Route("Segments")]
 public sealed class SegmentsController : EmailMarketingControllerBase
 {
-    public SegmentsController(EmailMarketingClient client)
+    public SegmentsController(EmailMarketingApiClient client)
         : base(client)
     {
     }
@@ -25,7 +25,7 @@ public sealed class SegmentsController : EmailMarketingControllerBase
             model.Segments = await Client.GetSegmentsAsync(HttpContext.RequestAborted);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -80,7 +80,7 @@ public sealed class SegmentsController : EmailMarketingControllerBase
             }
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -100,7 +100,7 @@ public sealed class SegmentsController : EmailMarketingControllerBase
             model.Contacts = await Client.GetContactsAsync(cancellationToken);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);
@@ -113,7 +113,7 @@ public sealed class SegmentsController : EmailMarketingControllerBase
                 model.Form.Kind = (await Client.GetSegmentAsync(id.Value, cancellationToken)).Kind;
             }
             catch (Exception exception) when (
-                exception is EmailMarketingException or OperationCanceledException)
+                exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
             {
                 ModelState.AddModelError(string.Empty, DescribeError(exception));
                 return View(model);
@@ -196,7 +196,7 @@ public sealed class SegmentsController : EmailMarketingControllerBase
             return RedirectWithSuccess(nameof(Index), null, "Сегмент сохранён.");
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);

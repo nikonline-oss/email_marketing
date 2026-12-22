@@ -10,7 +10,7 @@ namespace EmailMarketing.Web.Controllers;
 [Route("Campaigns")]
 public sealed class CampaignsController : EmailMarketingControllerBase
 {
-    public CampaignsController(EmailMarketingClient client)
+    public CampaignsController(EmailMarketingApiClient client)
         : base(client)
     {
     }
@@ -25,7 +25,7 @@ public sealed class CampaignsController : EmailMarketingControllerBase
             model.Campaigns = await Client.GetCampaignsAsync(HttpContext.RequestAborted);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -55,7 +55,7 @@ public sealed class CampaignsController : EmailMarketingControllerBase
             };
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -95,7 +95,7 @@ public sealed class CampaignsController : EmailMarketingControllerBase
             return RedirectWithSuccess(nameof(Index), null, "Кампания сохранена.");
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);

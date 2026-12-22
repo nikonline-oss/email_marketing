@@ -3,6 +3,7 @@
 .vs
 .idea
 docs
+postman
 tests
 **/bin
 **/obj

@@ -2,32 +2,19 @@ using EmailMarketing.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
-namespace EmailMarketing.Web;
+namespace EmailMarketing.AspNetCore;
 
-public static class EmailMarketingPublicEndpoints
+internal static class PublicEndpoints
 {
     private static readonly byte[] OpenPixel = Convert.FromBase64String(
         "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==");
 
-    public static IEndpointRouteBuilder MapEmailMarketingPublicEndpoints(
-        this IEndpointRouteBuilder endpoints)
+    public static void Map(IEndpointRouteBuilder endpoints, EmailMarketingOptions options)
     {
-        var options = endpoints.ServiceProvider
-            .GetRequiredService<IOptions<EmailMarketingOptions>>()
-            .Value;
-
-        var unsubscribePath = NormalizePath(
-            options.UnsubscribePath,
-            "/email-marketing/unsubscribe");
-        var openPath = NormalizePath(
-            options.OpenTrackingPath,
-            "/email-marketing/open");
-        var clickPath = NormalizePath(
-            options.ClickTrackingPath,
-            "/email-marketing/click");
+        var unsubscribePath = RoutePaths.NormalizePath(options.UnsubscribePath, "/email-marketing/unsubscribe");
+        var openPath = RoutePaths.NormalizePath(options.OpenTrackingPath, "/email-marketing/open");
+        var clickPath = RoutePaths.NormalizePath(options.ClickTrackingPath, "/email-marketing/click");
 
         endpoints.MapGet(unsubscribePath, async (
             string? token,
@@ -102,10 +89,5 @@ public static class EmailMarketingPublicEndpoints
             httpContext.Response.Headers.Pragma = "no-cache";
             return Results.Redirect(url!, permanent: false);
         });
-
-        return endpoints;
     }
-
-    private static string NormalizePath(string? path, string fallback) =>
-        string.IsNullOrWhiteSpace(path) ? fallback : "/" + path.Trim().Trim('/');
 }

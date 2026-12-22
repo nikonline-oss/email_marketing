@@ -1,0 +1,2126 @@
+{
+  "info": {
+    "_postman_id": "8a8a2137-1ca1-44a2-b1a2-081fac69259c",
+    "name": "EmailMarketing API - full tests",
+    "description": "End-to-end Postman tests for the EmailMarketing administrative API. Run the whole collection in order. The collection captures current settings, disables the background worker for deterministic mailing lifecycle tests, verifies public tracking endpoints, and restores settings at the end. It creates test data and does not delete it because the API has no delete endpoints. Use a test database. Requires a writable EmailMarketing settings file and a working SMTP server for the send-test request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 General",
+      "item": [
+        {
+          "name": "API root",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "const runId = Date.now().toString();",
+                  "pm.collectionVariables.set('runId', runId);",
+                  "const variables = [",
+                  "  'campaignId', 'contactId', 'contactId2', 'staticSegmentId', 'dynamicSegmentId',",
+                  "  'templateId', 'mailingAId', 'mailingBId', 'recipientId', 'recipientToken',",
+                  "  'recipientTokenEncoded', 'clickSignature', 'clickTargetUrlEncoded', 'scheduledAt',",
+                  "  'settingsOriginal', 'settingsWorkerOffBody', 'settingsRestoreBody', 'originalWorkerEnabled'",
+                  "];",
+                  "variables.forEach(key => pm.collectionVariables.set(key, ''));",
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('API root is available', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('root identifies the API', () => {",
+                  "  pm.expect(json.name).to.eql('EmailMarketing API');",
+                  "  pm.expect(json.api).to.eql('/api/email-marketing');",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unauthorized request without API key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/email-marketing/campaigns"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('request without API key is rejected', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('response advertises API key authentication', () => {",
+                  "  pm.response.to.have.header('WWW-Authenticate');",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 API",
+      "item": [
+        {
+          "name": "Settings",
+          "item": [
+            {
+              "name": "Capture current settings",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/settings"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "pm.test('settings endpoint responds', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "const s = pm.response.json();",
+                      "pm.test('settings contain SMTP and sender data', () => {",
+                      "  pm.expect(s).to.have.property('smtp');",
+                      "  pm.expect(s.smtp).to.have.property('host');",
+                      "  pm.expect(s.defaultFromEmail).to.be.a('string').and.not.empty;",
+                      "});",
+                      "",
+                      "const smtp = Object.assign({}, s.smtp);",
+                      "delete smtp.passwordConfigured;",
+                      "",
+                      "function encodeBraces(value) {",
+                      "  return value.replace(/\"((?:\\\\.|[^\"\\\\])*)\"/g, (match, content) => {",
+                      "    const encoded = content",
+                      "      .split('{{').join('\\\\u007b\\\\u007b')",
+                      "      .split('}}').join('\\\\u007d\\\\u007d');",
+                      "    return '\"' + encoded + '\"';",
+                      "  });",
+                      "}",
+                      "",
+                      "const workerOff = Object.assign({}, s, { smtp: smtp, enableBackgroundWorker: false });",
+                      "const restore = Object.assign({}, s, { smtp: smtp });",
+                      "",
+                      "pm.collectionVariables.set('settingsOriginal', JSON.stringify(s));",
+                      "pm.collectionVariables.set('settingsWorkerOffBody', encodeBraces(JSON.stringify(workerOff)));",
+                      "pm.collectionVariables.set('settingsRestoreBody', encodeBraces(JSON.stringify(restore)));",
+                      "pm.collectionVariables.set('originalWorkerEnabled', String(s.enableBackgroundWorker));",
+                      "pm.collectionVariables.set('fromEmail', s.defaultFromEmail);",
+                      "pm.collectionVariables.set('testRecipient', pm.environment.get('testRecipient') || s.defaultFromEmail);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Disable background worker for deterministic lifecycle tests",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/settings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{settingsWorkerOffBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const s = pm.response.json();",
+                      "pm.test('worker can be disabled', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(s.enableBackgroundWorker).to.eql(false);",
+                      "});",
+                      "pm.test('settings values and footer template survive the update', () => {",
+                      "  pm.expect(s.defaultFromEmail).to.be.a('string').and.not.empty;",
+                      "  const original = JSON.parse(pm.collectionVariables.get('settingsOriginal'));",
+                      "  pm.expect(s.unsubscribeFooterHtml).to.eql(original.unsubscribeFooterHtml);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Campaigns",
+          "item": [
+            {
+              "name": "Create campaign",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/campaigns",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Campaign {{runId}}\",\n  \"description\": \"Created by Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('campaign created', () => {",
+                      "  pm.response.to.have.status(201);",
+                      "  pm.expect(json.id).to.be.a('string');",
+                      "  pm.expect(json.name).to.include('Postman Campaign');",
+                      "});",
+                      "pm.collectionVariables.set('campaignId', json.id);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get campaign",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/campaigns/{{campaignId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('campaign read back', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.id).to.eql(pm.collectionVariables.get('campaignId'));",
+                      "  pm.expect(json.name).to.include('Postman Campaign');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update campaign",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/campaigns/{{campaignId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Campaign {{runId}}\",\n  \"description\": \"Updated by Postman\",\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('campaign activated and updated', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.isActive).to.eql(true);",
+                      "  pm.expect(json.description).to.eql('Updated by Postman');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List campaigns",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/campaigns"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const list = pm.response.json();",
+                      "pm.test('campaign list contains created campaign', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(Array.isArray(list)).to.eql(true);",
+                      "  pm.expect(list.some(item => item.id === pm.collectionVariables.get('campaignId'))).to.eql(true);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Contacts",
+          "item": [
+            {
+              "name": "Create primary contact",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/contacts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"postman-{{runId}}@example.test\",\n  \"name\": \"Postman User {{runId}}\",\n  \"attributes\": {\n    \"city\": \"Москва\",\n    \"postmanRun\": \"{{runId}}\",\n    \"role\": \"qa\"\n  },\n  \"consentStatus\": \"Confirmed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('primary contact created', () => {",
+                      "  pm.response.to.have.status(201);",
+                      "  pm.expect(json.id).to.be.a('string');",
+                      "  pm.expect(json.email).to.include('postman-');",
+                      "  pm.expect(json.attributes.postmanRun).to.eql(pm.collectionVariables.get('runId'));",
+                      "  pm.expect(json.consentStatus).to.eql('Confirmed');",
+                      "});",
+                      "pm.collectionVariables.set('contactId', json.id);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get primary contact",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/contacts/{{contactId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('primary contact read back with attributes', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.id).to.eql(pm.collectionVariables.get('contactId'));",
+                      "  pm.expect(json.attributes.city).to.eql('Москва');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update primary contact",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/contacts/{{contactId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"postman-{{runId}}@example.test\",\n  \"name\": \"Postman User {{runId}} Updated\",\n  \"attributes\": {\n    \"city\": \"Москва\",\n    \"postmanRun\": \"{{runId}}\",\n    \"role\": \"qa\"\n  },\n  \"isUnsubscribed\": false,\n  \"isBlacklisted\": false,\n  \"consentStatus\": \"Confirmed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('primary contact updated', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.name).to.include('Updated');",
+                      "  pm.expect(json.isUnsubscribed).to.eql(false);",
+                      "  pm.expect(json.attributes.role).to.eql('qa');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create secondary contact",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/contacts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"postman-second-{{runId}}@example.test\",\n  \"name\": \"Postman Second {{runId}}\",\n  \"attributes\": {\n    \"city\": \"Казань\"\n  },\n  \"consentStatus\": \"Unknown\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('second contact created', () => {",
+                      "  pm.response.to.have.status(201);",
+                      "  pm.expect(json.id).to.be.a('string');",
+                      "});",
+                      "pm.collectionVariables.set('contactId2', json.id);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List contacts",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/contacts"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const list = pm.response.json();",
+                      "pm.test('contact list contains both test contacts', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  const first = pm.collectionVariables.get('contactId');",
+                      "  const second = pm.collectionVariables.get('contactId2');",
+                      "  pm.expect(list.some(item => item.id === first)).to.eql(true);",
+                      "  pm.expect(list.some(item => item.id === second)).to.eql(true);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Segments",
+          "item": [
+            {
+              "name": "Create static segment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/segments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Static {{runId}}\",\n  \"description\": \"Static segment created by Postman\",\n  \"kind\": \"Static\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('static segment created', () => {",
+                      "  pm.response.to.have.status(201);",
+                      "  pm.expect(json.kind).to.eql('Static');",
+                      "});",
+                      "pm.collectionVariables.set('staticSegmentId', json.id);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Add primary contact to static segment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/segments/{{staticSegmentId}}/contacts/{{contactId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "pm.test('contact added to static segment', () => {",
+                      "  pm.response.to.have.status(204);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get static segment members",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/segments/{{staticSegmentId}}/members"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const list = pm.response.json();",
+                      "pm.test('static segment contains the contact', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(list.some(item => item.id === pm.collectionVariables.get('contactId'))).to.eql(true);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Remove primary contact from static segment",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/segments/{{staticSegmentId}}/contacts/{{contactId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "pm.test('contact removed from static segment', () => {",
+                      "  pm.response.to.have.status(204);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get empty static segment members",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/segments/{{staticSegmentId}}/members"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const list = pm.response.json();",
+                      "pm.test('static segment is empty after removal', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(list.length).to.eql(0);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create dynamic segment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/segments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Dynamic {{runId}}\",\n  \"description\": \"Dynamic segment created by Postman\",\n  \"kind\": \"Dynamic\",\n  \"rules\": [\n    {\n      \"field\": \"attr:postmanRun\",\n      \"operator\": \"Equals\",\n      \"value\": \"{{runId}}\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('dynamic segment created with SQL-backed rule', () => {",
+                      "  pm.response.to.have.status(201);",
+                      "  pm.expect(json.kind).to.eql('Dynamic');",
+                      "  pm.expect(json.rules.length).to.eql(1);",
+                      "  pm.expect(json.rules[0].field).to.eql('attr:postmanRun');",
+                      "});",
+                      "pm.collectionVariables.set('dynamicSegmentId', json.id);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get dynamic segment members",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/segments/{{dynamicSegmentId}}/members"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const list = pm.response.json();",
+                      "pm.test('dynamic segment selects only the primary test contact', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(list.length).to.eql(1);",
+                      "  pm.expect(list[0].id).to.eql(pm.collectionVariables.get('contactId'));",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update dynamic segment",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/segments/{{dynamicSegmentId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Dynamic {{runId}} updated\",\n  \"description\": \"Updated dynamic segment created by Postman\",\n  \"rules\": [\n    {\n      \"field\": \"attr:postmanRun\",\n      \"operator\": \"Equals\",\n      \"value\": \"{{runId}}\"\n    },\n    {\n      \"field\": \"name\",\n      \"operator\": \"Contains\",\n      \"value\": \"Postman User\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('dynamic segment updated with two rules', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.rules.length).to.eql(2);",
+                      "  pm.expect(json.name).to.include('updated');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get updated dynamic segment members",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/segments/{{dynamicSegmentId}}/members"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const list = pm.response.json();",
+                      "pm.test('dynamic segment selects only the primary test contact', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(list.length).to.eql(1);",
+                      "  pm.expect(list[0].id).to.eql(pm.collectionVariables.get('contactId'));",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Templates",
+          "item": [
+            {
+              "name": "Create template",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/templates",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Template {{runId}}\",\n  \"subject\": \"Postman subject {{runId}}\",\n  \"htmlBody\": \"<p>Hello from Postman!</p><p><a href='https://example.com/'>Example link</a></p>\",\n  \"textBody\": \"Hello from Postman! https://example.com/\",\n  \"description\": \"Template created by Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('template created', () => {",
+                      "  pm.response.to.have.status(201);",
+                      "  pm.expect(json.subject).to.include('Postman subject');",
+                      "  pm.expect(json.htmlBody).to.include('example.com');",
+                      "});",
+                      "pm.collectionVariables.set('templateId', json.id);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get template",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/templates/{{templateId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('template read back', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.id).to.eql(pm.collectionVariables.get('templateId'));",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update template",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/templates/{{templateId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Template {{runId}}\",\n  \"subject\": \"Postman subject {{runId}}\",\n  \"htmlBody\": \"<p>Hello from Postman!</p><p><a href='https://example.com/'>Example link</a></p>\",\n  \"textBody\": \"Hello from Postman! https://example.com/\",\n  \"description\": \"Updated by Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('template updated', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.description).to.eql('Updated by Postman');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List templates",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/templates"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const list = pm.response.json();",
+                      "pm.test('template list contains created template', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(list.some(item => item.id === pm.collectionVariables.get('templateId'))).to.eql(true);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Mailings",
+          "item": [
+            {
+              "name": "Create mailing A",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"campaignId\": \"{{campaignId}}\",\n  \"templateId\": \"{{templateId}}\",\n  \"name\": \"Postman Mailing A {{runId}}\",\n  \"subject\": \"Postman A {{runId}}\",\n  \"htmlBody\": \"<p>Hello from Postman A!</p><p><a href='https://example.com/'>Example link</a></p>\",\n  \"textBody\": \"Hello from Postman A! https://example.com/\",\n  \"fromEmail\": \"{{fromEmail}}\",\n  \"fromName\": \"Postman\",\n  \"segments\": [\n    {\n      \"segmentId\": \"{{dynamicSegmentId}}\",\n      \"include\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('lastMailingVariable', 'mailingAId');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing draft created', () => {",
+                      "  pm.response.to.have.status(201);",
+                      "  pm.expect(json.status).to.eql('Draft');",
+                      "  pm.expect(json.segments.length).to.eql(1);",
+                      "});",
+                      "const variable = pm.collectionVariables.get('lastMailingVariable') || 'mailingAId';",
+                      "pm.collectionVariables.set(variable, json.id);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get mailing A",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingAId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing read back', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.status).to.eql('Draft');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update mailing A",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingAId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"campaignId\": \"{{campaignId}}\",\n  \"name\": \"Postman Mailing A {{runId}}\",\n  \"subject\": \"Postman A updated {{runId}}\",\n  \"htmlBody\": \"<p>Hello from Postman A updated!</p><p><a href='https://example.com/'>Example link</a></p>\",\n  \"textBody\": \"Hello from Postman A updated! https://example.com/\",\n  \"fromEmail\": \"{{fromEmail}}\",\n  \"fromName\": \"Postman\",\n  \"segments\": [\n    {\n      \"segmentId\": \"{{dynamicSegmentId}}\",\n      \"include\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing draft updated', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.name).to.include('Postman Mailing A');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Schedule mailing A",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingAId}}/schedule",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"scheduledAt\": \"{{scheduledAt}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('scheduledAt', new Date(Date.now() + 3600000).toISOString());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing scheduled', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.status).to.eql('Scheduled');",
+                      "  pm.expect(json.scheduledAt).to.not.eql(null);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Pause scheduled mailing A (conflict)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingAId}}/pause"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "pm.test('pause on non-sending mailing conflicts', () => {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Resume scheduled mailing A (conflict)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingAId}}/resume"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "pm.test('resume on non-paused mailing conflicts', () => {",
+                      "  pm.response.to.have.status(409);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cancel mailing A",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingAId}}/cancel"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing cancelled', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.status).to.eql('Cancelled');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create mailing B",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"campaignId\": \"{{campaignId}}\",\n  \"templateId\": \"{{templateId}}\",\n  \"name\": \"Postman Mailing B {{runId}}\",\n  \"subject\": \"Postman B {{runId}}\",\n  \"htmlBody\": \"<p>Hello from Postman B!</p><p><a href='https://example.com/'>Example link</a></p>\",\n  \"textBody\": \"Hello from Postman B! https://example.com/\",\n  \"fromEmail\": \"{{fromEmail}}\",\n  \"fromName\": \"Postman\",\n  \"segments\": [\n    {\n      \"segmentId\": \"{{dynamicSegmentId}}\",\n      \"include\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('lastMailingVariable', 'mailingBId');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing draft created', () => {",
+                      "  pm.response.to.have.status(201);",
+                      "  pm.expect(json.status).to.eql('Draft');",
+                      "  pm.expect(json.segments.length).to.eql(1);",
+                      "});",
+                      "const variable = pm.collectionVariables.get('lastMailingVariable') || 'mailingAId';",
+                      "pm.collectionVariables.set(variable, json.id);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get mailing B",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing read back', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.status).to.eql('Draft');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Send test email for mailing B",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}/test",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"toEmail\": \"{{testRecipient}}\",\n  \"name\": \"Postman Test\",\n  \"attributes\": {\n    \"city\": \"Москва\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('test email accepted', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.message).to.be.a('string');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Send mailing B now",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}/send-now"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing moved to sending', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.status).to.eql('Sending');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get recipients of mailing B",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}/recipients"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const list = pm.response.json();",
+                      "pm.test('queue contains one recipient with a public token', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(list.length).to.eql(1);",
+                      "  pm.expect(list[0].email).to.include('postman-');",
+                      "  pm.expect(list[0].publicToken).to.be.a('string').and.not.empty;",
+                      "});",
+                      "pm.collectionVariables.set('recipientId', list[0].id);",
+                      "pm.collectionVariables.set('recipientToken', list[0].publicToken);",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Pause mailing B",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}/pause"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing paused', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.status).to.eql('Paused');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Resume mailing B",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}/resume"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing resumed', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.status).to.eql('Sending');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cancel mailing B",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}/cancel"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('mailing cancelled', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.status).to.eql('Cancelled');",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get statistics for mailing B",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}/statistics"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const json = pm.response.json();",
+                      "pm.test('statistics contain one queued recipient', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(json.total).to.eql(1);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List mailings by campaign",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Api-Key",
+                    "value": "{{apiKey}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/email-marketing/mailings?campaignId={{campaignId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "",
+                      "const list = pm.response.json();",
+                      "pm.test('mailing list is filtered by campaign', () => {",
+                      "  pm.response.to.have.status(200);",
+                      "  pm.expect(Array.isArray(list)).to.eql(true);",
+                      "  pm.expect(list.every(item => item.campaignId === pm.collectionVariables.get('campaignId'))).to.eql(true);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "description": "Administrative API calls. Every request sends X-Api-Key from the selected Postman environment."
+    },
+    {
+      "name": "20 Public tracking",
+      "item": [
+        {
+          "name": "Open tracking pixel",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/email-marketing/open?token={{recipientToken}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('open pixel is returned', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('image/gif');",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Signed click redirect",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/email-marketing/click?token={{recipientTokenEncoded}}&url={{clickTargetUrlEncoded}}&sig={{clickSignature}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "const cryptoJs = require('crypto-js');",
+                  "const token = pm.collectionVariables.get('recipientToken');",
+                  "const target = pm.environment.get('clickTargetUrl') || 'https://example.com/';",
+                  "const key = pm.environment.get('clickSigningKey');",
+                  "const digest = cryptoJs.HmacSHA256(token + '\\n' + target, key);",
+                  "const signature = cryptoJs.enc.Base64.stringify(digest)",
+                  "  .replace(/\\+/g, '-')",
+                  "  .replace(/\\//g, '_')",
+                  "  .replace(/=+$/, '');",
+                  "pm.collectionVariables.set('clickTargetUrlEncoded', encodeURIComponent(target));",
+                  "pm.collectionVariables.set('recipientTokenEncoded', encodeURIComponent(token));",
+                  "pm.collectionVariables.set('clickSignature', signature);",
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('signed click link redirects', () => {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.eql(pm.environment.get('clickTargetUrl') || 'https://example.com/');",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Unsubscribe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/email-marketing/unsubscribe?token={{recipientToken}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('unsubscribe page is returned', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).to.include('Вы отписаны');",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open tracking with invalid token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/email-marketing/open?token=invalid"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('unknown open token still returns a pixel', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('image/gif');",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Click tracking with invalid signature",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/email-marketing/click?token=invalid&url=https%3A%2F%2Fexample.com%2F&sig=invalid"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('unsigned click link is rejected', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unsubscribe with invalid token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/email-marketing/unsubscribe?token=invalid"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test('unknown unsubscribe token is rejected', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Public tracking endpoints do not require an API key."
+    },
+    {
+      "name": "30 Verification",
+      "item": [
+        {
+          "name": "Contact is unsubscribed",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/email-marketing/contacts/{{contactId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('public unsubscribe updates the contact', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.isUnsubscribed).to.eql(true);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Statistics include tracking events",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}/statistics"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('tracking events are reflected in statistics', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.total).to.eql(1);",
+                  "  pm.expect(json.opened).to.be.at.least(1);",
+                  "  pm.expect(json.clicked).to.be.at.least(1);",
+                  "  pm.expect(json.clickCount).to.be.at.least(1);",
+                  "  pm.expect(json.unsubscribed).to.be.at.least(1);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recipient timestamps are stored",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/email-marketing/mailings/{{mailingBId}}/recipients"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "const list = pm.response.json();",
+                  "pm.test('recipient has open, click and unsubscribe timestamps', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(list.length).to.eql(1);",
+                  "  pm.expect(list[0].openedAt).to.not.eql(null);",
+                  "  pm.expect(list[0].clickedAt).to.not.eql(null);",
+                  "  pm.expect(list[0].unsubscribedAt).to.not.eql(null);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Checks that public tracking calls changed the database through the API."
+    },
+    {
+      "name": "40 Restore settings",
+      "item": [
+        {
+          "name": "Restore original settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/email-marketing/settings",
+            "body": {
+              "mode": "raw",
+              "raw": "{{settingsRestoreBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "const s = pm.response.json();",
+                  "pm.test('settings restored', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(String(s.enableBackgroundWorker)).to.eql(pm.collectionVariables.get('originalWorkerEnabled'));",
+                  "  const original = JSON.parse(pm.collectionVariables.get('settingsOriginal'));",
+                  "  pm.expect(s.unsubscribeFooterHtml).to.eql(original.unsubscribeFooterHtml);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Restores the background worker and all captured settings. Run this request if the collection was interrupted."
+    }
+  ],
+  "variable": [
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "campaignId",
+      "value": ""
+    },
+    {
+      "key": "contactId",
+      "value": ""
+    },
+    {
+      "key": "contactId2",
+      "value": ""
+    },
+    {
+      "key": "staticSegmentId",
+      "value": ""
+    },
+    {
+      "key": "dynamicSegmentId",
+      "value": ""
+    },
+    {
+      "key": "templateId",
+      "value": ""
+    },
+    {
+      "key": "mailingAId",
+      "value": ""
+    },
+    {
+      "key": "mailingBId",
+      "value": ""
+    },
+    {
+      "key": "recipientId",
+      "value": ""
+    },
+    {
+      "key": "recipientToken",
+      "value": ""
+    },
+    {
+      "key": "recipientTokenEncoded",
+      "value": ""
+    },
+    {
+      "key": "clickSignature",
+      "value": ""
+    },
+    {
+      "key": "clickTargetUrlEncoded",
+      "value": ""
+    },
+    {
+      "key": "scheduledAt",
+      "value": ""
+    },
+    {
+      "key": "fromEmail",
+      "value": ""
+    },
+    {
+      "key": "testRecipient",
+      "value": ""
+    },
+    {
+      "key": "settingsOriginal",
+      "value": ""
+    },
+    {
+      "key": "settingsWorkerOffBody",
+      "value": ""
+    },
+    {
+      "key": "settingsRestoreBody",
+      "value": ""
+    },
+    {
+      "key": "originalWorkerEnabled",
+      "value": ""
+    }
+  ]
+}

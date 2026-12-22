@@ -10,7 +10,7 @@ namespace EmailMarketing.Web.Controllers;
 [Route("Templates")]
 public sealed class TemplatesController : EmailMarketingControllerBase
 {
-    public TemplatesController(EmailMarketingClient client)
+    public TemplatesController(EmailMarketingApiClient client)
         : base(client)
     {
     }
@@ -25,7 +25,7 @@ public sealed class TemplatesController : EmailMarketingControllerBase
             model.Templates = await Client.GetTemplatesAsync(HttpContext.RequestAborted);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -57,7 +57,7 @@ public sealed class TemplatesController : EmailMarketingControllerBase
             };
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -107,7 +107,7 @@ public sealed class TemplatesController : EmailMarketingControllerBase
             return RedirectWithSuccess(nameof(Index), null, "Шаблон сохранён.");
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);

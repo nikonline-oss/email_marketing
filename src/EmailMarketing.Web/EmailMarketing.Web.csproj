@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\EmailMarketing.Core\EmailMarketing.Core.csproj" />
-    <ProjectReference Include="..\EmailMarketing.EntityFrameworkCore\EmailMarketing.EntityFrameworkCore.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

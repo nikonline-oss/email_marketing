@@ -11,7 +11,7 @@ namespace EmailMarketing.Web.Controllers;
 [Authorize(Policy = AuthPolicies.AdminOnly)]
 public sealed class SettingsController : EmailMarketingControllerBase
 {
-    public SettingsController(EmailMarketingClient client)
+    public SettingsController(EmailMarketingApiClient client)
         : base(client)
     {
     }

@@ -10,7 +10,7 @@ namespace EmailMarketing.Web.Controllers;
 [Route("Contacts")]
 public sealed class ContactsController : EmailMarketingControllerBase
 {
-    public ContactsController(EmailMarketingClient client)
+    public ContactsController(EmailMarketingApiClient client)
         : base(client)
     {
     }
@@ -25,7 +25,7 @@ public sealed class ContactsController : EmailMarketingControllerBase
             model.Contacts = await Client.GetContactsAsync(HttpContext.RequestAborted);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -66,7 +66,7 @@ public sealed class ContactsController : EmailMarketingControllerBase
             }
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
@@ -137,7 +137,7 @@ public sealed class ContactsController : EmailMarketingControllerBase
             return RedirectWithSuccess(nameof(Index), null, "Контакт сохранён.");
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);

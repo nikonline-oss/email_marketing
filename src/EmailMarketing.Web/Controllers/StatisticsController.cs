@@ -7,7 +7,7 @@ namespace EmailMarketing.Web.Controllers;
 
 public sealed class StatisticsController : EmailMarketingControllerBase
 {
-    public StatisticsController(EmailMarketingClient client)
+    public StatisticsController(EmailMarketingApiClient client)
         : base(client)
     {
     }
@@ -48,7 +48,7 @@ public sealed class StatisticsController : EmailMarketingControllerBase
                 .ToList();
         }
         catch (Exception exception) when (
-            exception is EmailMarketingException or OperationCanceledException)
+            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
         {
             model.ErrorMessage = DescribeError(exception);
         }
