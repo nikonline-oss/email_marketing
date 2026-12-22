@@ -1,6 +1,4 @@
-using EmailMarketing.AspNetCore;
 using EmailMarketing.Core;
-using EmailMarketing.Web.Clients;
 using EmailMarketing.Web.Models;
 using EmailMarketing.Web.Security;
 using EmailMarketing.Web.ViewModels;
@@ -12,8 +10,8 @@ namespace EmailMarketing.Web.Controllers;
 [Route("Segments")]
 public sealed class SegmentsController : EmailMarketingControllerBase
 {
-    public SegmentsController(EmailMarketingApiClient api)
-        : base(api)
+    public SegmentsController(EmailMarketingClient client)
+        : base(client)
     {
     }
 
@@ -24,12 +22,12 @@ public sealed class SegmentsController : EmailMarketingControllerBase
 
         try
         {
-            model.Segments = await Api.GetSegmentsAsync(HttpContext.RequestAborted);
+            model.Segments = await Client.GetSegmentsAsync(HttpContext.RequestAborted);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            model.ErrorMessage = DescribeApiError(exception);
+            model.ErrorMessage = DescribeError(exception);
         }
 
         return View(model);
@@ -44,7 +42,7 @@ public sealed class SegmentsController : EmailMarketingControllerBase
         try
         {
             var cancellationToken = HttpContext.RequestAborted;
-            model.Contacts = await Api.GetContactsAsync(cancellationToken);
+            model.Contacts = await Client.GetContactsAsync(cancellationToken);
 
             if (id is null)
             {
@@ -52,7 +50,7 @@ public sealed class SegmentsController : EmailMarketingControllerBase
                 return View(model);
             }
 
-            var segment = await Api.GetSegmentAsync(id.Value, cancellationToken);
+            var segment = await Client.GetSegmentAsync(id.Value, cancellationToken);
             model.Form = new SegmentFormModel
             {
                 Name = segment.Name,
@@ -77,14 +75,14 @@ public sealed class SegmentsController : EmailMarketingControllerBase
             }
             else
             {
-                var members = await Api.GetSegmentMembersAsync(id.Value, cancellationToken);
+                var members = await Client.GetSegmentMembersAsync(id.Value, cancellationToken);
                 model.Form.SelectedContactIds = members.Select(item => item.Id).ToList();
             }
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            model.ErrorMessage = DescribeApiError(exception);
+            model.ErrorMessage = DescribeError(exception);
         }
 
         return View(model);
@@ -99,12 +97,12 @@ public sealed class SegmentsController : EmailMarketingControllerBase
 
         try
         {
-            model.Contacts = await Api.GetContactsAsync(cancellationToken);
+            model.Contacts = await Client.GetContactsAsync(cancellationToken);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            ModelState.AddModelError(string.Empty, DescribeApiError(exception));
+            ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);
         }
 
@@ -112,12 +110,12 @@ public sealed class SegmentsController : EmailMarketingControllerBase
         {
             try
             {
-                model.Form.Kind = (await Api.GetSegmentAsync(id.Value, cancellationToken)).Kind;
+                model.Form.Kind = (await Client.GetSegmentAsync(id.Value, cancellationToken)).Kind;
             }
             catch (Exception exception) when (
-                exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+                exception is EmailMarketingException or OperationCanceledException)
             {
-                ModelState.AddModelError(string.Empty, DescribeApiError(exception));
+                ModelState.AddModelError(string.Empty, DescribeError(exception));
                 return View(model);
             }
         }
@@ -161,20 +159,20 @@ public sealed class SegmentsController : EmailMarketingControllerBase
             var currentMemberIds = new HashSet<Guid>();
             if (id is not null && model.Form.Kind == SegmentKind.Static)
             {
-                var currentMembers = await Api.GetSegmentMembersAsync(id.Value, cancellationToken);
+                var currentMembers = await Client.GetSegmentMembersAsync(id.Value, cancellationToken);
                 currentMemberIds = currentMembers.Select(item => item.Id).ToHashSet();
             }
 
             SegmentResponse savedSegment;
             if (id is null)
             {
-                savedSegment = await Api.CreateSegmentAsync(
+                savedSegment = await Client.CreateSegmentAsync(
                     new CreateSegmentRequest(model.Form.Name, model.Form.Description, model.Form.Kind, rules),
                     cancellationToken);
             }
             else
             {
-                savedSegment = await Api.UpdateSegmentAsync(
+                savedSegment = await Client.UpdateSegmentAsync(
                     id.Value,
                     new UpdateSegmentRequest(model.Form.Name, model.Form.Description, rules),
                     cancellationToken);
@@ -186,21 +184,21 @@ public sealed class SegmentsController : EmailMarketingControllerBase
 
                 foreach (var contactId in selected.Except(currentMemberIds))
                 {
-                    await Api.AddContactToSegmentAsync(savedSegment.Id, contactId, cancellationToken);
+                    await Client.AddContactToSegmentAsync(savedSegment.Id, contactId, cancellationToken);
                 }
 
                 foreach (var contactId in currentMemberIds.Except(selected))
                 {
-                    await Api.RemoveContactFromSegmentAsync(savedSegment.Id, contactId, cancellationToken);
+                    await Client.RemoveContactFromSegmentAsync(savedSegment.Id, contactId, cancellationToken);
                 }
             }
 
             return RedirectWithSuccess(nameof(Index), null, "Сегмент сохранён.");
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            ModelState.AddModelError(string.Empty, DescribeApiError(exception));
+            ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);
         }
     }

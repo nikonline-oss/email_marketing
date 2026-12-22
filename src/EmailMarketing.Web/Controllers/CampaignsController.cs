@@ -1,5 +1,4 @@
-using EmailMarketing.AspNetCore;
-using EmailMarketing.Web.Clients;
+using EmailMarketing.Core;
 using EmailMarketing.Web.Models;
 using EmailMarketing.Web.Security;
 using EmailMarketing.Web.ViewModels;
@@ -11,8 +10,8 @@ namespace EmailMarketing.Web.Controllers;
 [Route("Campaigns")]
 public sealed class CampaignsController : EmailMarketingControllerBase
 {
-    public CampaignsController(EmailMarketingApiClient api)
-        : base(api)
+    public CampaignsController(EmailMarketingClient client)
+        : base(client)
     {
     }
 
@@ -23,12 +22,12 @@ public sealed class CampaignsController : EmailMarketingControllerBase
 
         try
         {
-            model.Campaigns = await Api.GetCampaignsAsync(HttpContext.RequestAborted);
+            model.Campaigns = await Client.GetCampaignsAsync(HttpContext.RequestAborted);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            model.ErrorMessage = DescribeApiError(exception);
+            model.ErrorMessage = DescribeError(exception);
         }
 
         return View(model);
@@ -47,7 +46,7 @@ public sealed class CampaignsController : EmailMarketingControllerBase
 
         try
         {
-            var campaign = await Api.GetCampaignAsync(id.Value, HttpContext.RequestAborted);
+            var campaign = await Client.GetCampaignAsync(id.Value, HttpContext.RequestAborted);
             model.Form = new CampaignFormModel
             {
                 Name = campaign.Name,
@@ -56,9 +55,9 @@ public sealed class CampaignsController : EmailMarketingControllerBase
             };
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            model.ErrorMessage = DescribeApiError(exception);
+            model.ErrorMessage = DescribeError(exception);
         }
 
         return View(model);
@@ -81,13 +80,13 @@ public sealed class CampaignsController : EmailMarketingControllerBase
 
             if (id is null)
             {
-                await Api.CreateCampaignAsync(
+                await Client.CreateCampaignAsync(
                     new CreateCampaignRequest(model.Form.Name, model.Form.Description),
                     cancellationToken);
             }
             else
             {
-                await Api.UpdateCampaignAsync(
+                await Client.UpdateCampaignAsync(
                     id.Value,
                     new UpdateCampaignRequest(model.Form.Name, model.Form.Description, model.Form.IsActive),
                     cancellationToken);
@@ -96,9 +95,9 @@ public sealed class CampaignsController : EmailMarketingControllerBase
             return RedirectWithSuccess(nameof(Index), null, "Кампания сохранена.");
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            ModelState.AddModelError(string.Empty, DescribeApiError(exception));
+            ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);
         }
     }

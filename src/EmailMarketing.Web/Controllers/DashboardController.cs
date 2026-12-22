@@ -1,5 +1,4 @@
 using EmailMarketing.Core;
-using EmailMarketing.Web.Clients;
 using EmailMarketing.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,8 +6,8 @@ namespace EmailMarketing.Web.Controllers;
 
 public sealed class DashboardController : EmailMarketingControllerBase
 {
-    public DashboardController(EmailMarketingApiClient api)
-        : base(api)
+    public DashboardController(EmailMarketingClient client)
+        : base(client)
     {
     }
 
@@ -20,21 +19,16 @@ public sealed class DashboardController : EmailMarketingControllerBase
 
         try
         {
-            var campaignsTask = Api.GetCampaignsAsync(cancellationToken);
-            var contactsTask = Api.GetContactsAsync(cancellationToken);
-            var segmentsTask = Api.GetSegmentsAsync(cancellationToken);
-            var templatesTask = Api.GetTemplatesAsync(cancellationToken);
-            var mailingsTask = Api.GetMailingsAsync(cancellationToken: cancellationToken);
-
-            await Task.WhenAll(campaignsTask, contactsTask, segmentsTask, templatesTask, mailingsTask);
-
-            var campaigns = await campaignsTask;
-            var mailings = await mailingsTask;
+            var campaigns = await Client.GetCampaignsAsync(cancellationToken);
+            var contacts = await Client.GetContactsAsync(cancellationToken);
+            var segments = await Client.GetSegmentsAsync(cancellationToken);
+            var templates = await Client.GetTemplatesAsync(cancellationToken);
+            var mailings = await Client.GetMailingsAsync(cancellationToken: cancellationToken);
 
             model.CampaignsCount = campaigns.Count;
-            model.ContactsCount = (await contactsTask).Count;
-            model.SegmentsCount = (await segmentsTask).Count;
-            model.TemplatesCount = (await templatesTask).Count;
+            model.ContactsCount = contacts.Count;
+            model.SegmentsCount = segments.Count;
+            model.TemplatesCount = templates.Count;
             model.MailingsCount = mailings.Count;
             model.ActiveMailingsCount = mailings.Count(item =>
                 item.Status is MailingStatus.Scheduled or MailingStatus.Preparing or MailingStatus.Sending or MailingStatus.Paused);
@@ -45,9 +39,9 @@ public sealed class DashboardController : EmailMarketingControllerBase
                 .ToList();
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            model.ErrorMessage = DescribeApiError(exception);
+            model.ErrorMessage = DescribeError(exception);
         }
 
         return View(model);

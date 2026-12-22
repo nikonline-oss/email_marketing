@@ -1,4 +1,4 @@
-using EmailMarketing.AspNetCore;
+using EmailMarketing.Core;
 using EmailMarketing.Web.Models;
 
 namespace EmailMarketing.Web.ViewModels;

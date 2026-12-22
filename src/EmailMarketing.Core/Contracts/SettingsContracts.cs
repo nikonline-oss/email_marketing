@@ -1,4 +1,4 @@
-namespace EmailMarketing.AspNetCore;
+namespace EmailMarketing.Core;
 
 public sealed record EmailMarketingSettingsResponse(
     string DefaultFromEmail,

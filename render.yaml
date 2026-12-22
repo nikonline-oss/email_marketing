@@ -1,15 +1,16 @@
 # Blueprint for a free Render test deployment.
+# The web module embeds the email-marketing core and the background worker.
 # Free Render web services cannot use outbound SMTP ports 25, 465 or 587.
 # Use an SMTP relay on port 2525 (for example Brevo) or a paid Render service.
 services:
   - type: web
-    name: email-marketing-api
+    name: email-marketing-web
     runtime: docker
     plan: free
     region: frankfurt
-    dockerfilePath: ./src/EmailMarketing.Api/Dockerfile
+    dockerfilePath: ./src/EmailMarketing.Web/Dockerfile
     dockerContext: .
-    healthCheckPath: /
+    healthCheckPath: /Account/Login
     envVars:
       - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
         value: "true"
@@ -19,8 +20,6 @@ services:
           property: connectionString
       - key: EmailMarketingSettingsFile
         value: /tmp/email-marketing-settings.json
-      - key: EmailMarketing__ApiKey
-        generateValue: true
       - key: EmailMarketing__ClickTrackingSigningKey
         generateValue: true
       - key: EmailMarketing__DefaultFromEmail
@@ -49,28 +48,6 @@ services:
         sync: false
       - key: EmailMarketing__Smtp__ReplyToName
         sync: false
-
-  - type: web
-    name: email-marketing-web
-    runtime: docker
-    plan: free
-    region: frankfurt
-    dockerfilePath: ./src/EmailMarketing.Web/Dockerfile
-    dockerContext: .
-    healthCheckPath: /Account/Login
-    envVars:
-      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
-        value: "true"
-      - key: EmailMarketingApi__BaseUrl
-        fromService:
-          name: email-marketing-api
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
-      - key: EmailMarketingApi__ApiKey
-        fromService:
-          name: email-marketing-api
-          type: web
-          envVarKey: EmailMarketing__ApiKey
       - key: WebAuth__UsersFile
         value: /tmp/email-marketing-users.json
       - key: WebAuth__InitialAdminPassword

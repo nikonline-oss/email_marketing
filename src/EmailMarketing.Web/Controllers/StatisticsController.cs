@@ -1,6 +1,4 @@
-using EmailMarketing.AspNetCore;
 using EmailMarketing.Core;
-using EmailMarketing.Web.Clients;
 using EmailMarketing.Web.Models;
 using EmailMarketing.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -9,8 +7,8 @@ namespace EmailMarketing.Web.Controllers;
 
 public sealed class StatisticsController : EmailMarketingControllerBase
 {
-    public StatisticsController(EmailMarketingApiClient api)
-        : base(api)
+    public StatisticsController(EmailMarketingClient client)
+        : base(client)
     {
     }
 
@@ -23,12 +21,8 @@ public sealed class StatisticsController : EmailMarketingControllerBase
 
         try
         {
-            var campaignsTask = Api.GetCampaignsAsync(cancellationToken);
-            var mailingsTask = Api.GetMailingsAsync(campaignId, cancellationToken);
-            await Task.WhenAll(campaignsTask, mailingsTask);
-
-            model.Campaigns = await campaignsTask;
-            var mailings = await mailingsTask;
+            model.Campaigns = await Client.GetCampaignsAsync(cancellationToken);
+            var mailings = await Client.GetMailingsAsync(campaignId, cancellationToken);
             var campaignMap = model.Campaigns.ToDictionary(item => item.Id);
 
             var statistics = await LoadStatisticsAsync(mailings, cancellationToken);
@@ -54,9 +48,9 @@ public sealed class StatisticsController : EmailMarketingControllerBase
                 .ToList();
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            model.ErrorMessage = DescribeApiError(exception);
+            model.ErrorMessage = DescribeError(exception);
         }
 
         return View(model);
@@ -71,21 +65,13 @@ public sealed class StatisticsController : EmailMarketingControllerBase
             return [];
         }
 
-        using var semaphore = new SemaphoreSlim(8);
-        var tasks = mailings.Select(async mailing =>
+        var result = new List<MailingStatistics>(mailings.Count);
+        foreach (var mailing in mailings)
         {
-            await semaphore.WaitAsync(cancellationToken);
-            try
-            {
-                return await Api.GetMailingStatisticsAsync(mailing.Id, cancellationToken);
-            }
-            finally
-            {
-                semaphore.Release();
-            }
-        });
+            result.Add(await Client.GetMailingStatisticsAsync(mailing.Id, cancellationToken));
+        }
 
-        return (await Task.WhenAll(tasks)).ToList();
+        return result;
     }
 
     private static MailingStatistics Sum(IEnumerable<MailingStatistics> items)

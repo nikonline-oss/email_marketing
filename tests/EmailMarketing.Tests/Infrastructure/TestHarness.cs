@@ -108,6 +108,15 @@ internal sealed class TestHarness
             renderer,
             Sender,
             tokenGenerator);
+        Settings = new EmailMarketingSettingsManager(options, new NullEmailMarketingSettingsStore());
+        Client = new EmailMarketingClient(
+            Campaigns,
+            Contacts,
+            Segments,
+            Templates,
+            MailingService,
+            Dispatcher,
+            Settings);
     }
 
     public EmailMarketingOptions Options { get; }
@@ -129,6 +138,10 @@ internal sealed class TestHarness
     public MailingDispatcher Dispatcher { get; }
 
     public EmailTrackingService Tracking { get; }
+
+    public EmailMarketingSettingsManager Settings { get; }
+
+    public EmailMarketingClient Client { get; }
 
     public async Task<(Campaign Campaign, Segment Segment, Contact Contact)> CreateBaseAsync(
         string email = "customer@example.test",

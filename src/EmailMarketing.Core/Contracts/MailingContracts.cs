@@ -1,6 +1,5 @@
-using EmailMarketing.Core;
 
-namespace EmailMarketing.AspNetCore;
+namespace EmailMarketing.Core;
 
 public sealed record MailingSegmentRequest(Guid SegmentId, bool Include = true);
 

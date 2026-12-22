@@ -1,4 +1,4 @@
-using EmailMarketing.Web.Clients;
+using EmailMarketing.Core;
 using EmailMarketing.Web.Models;
 using EmailMarketing.Web.Security;
 using EmailMarketing.Web.ViewModels;
@@ -11,8 +11,8 @@ namespace EmailMarketing.Web.Controllers;
 [Authorize(Policy = AuthPolicies.AdminOnly)]
 public sealed class SettingsController : EmailMarketingControllerBase
 {
-    public SettingsController(EmailMarketingApiClient api)
-        : base(api)
+    public SettingsController(EmailMarketingClient client)
+        : base(client)
     {
     }
 
@@ -23,11 +23,11 @@ public sealed class SettingsController : EmailMarketingControllerBase
 
         try
         {
-            model.Form = SettingsFormModel.From(await Api.GetSettingsAsync());
+            model.Form = SettingsFormModel.From(await Client.GetSettingsAsync());
         }
         catch (Exception exception)
         {
-            model.ErrorMessage = DescribeApiError(exception);
+            model.ErrorMessage = DescribeError(exception);
         }
 
         return View(model);
@@ -43,7 +43,7 @@ public sealed class SettingsController : EmailMarketingControllerBase
 
         try
         {
-            await Api.UpdateSettingsAsync(model.Form.ToRequest());
+            await Client.UpdateSettingsAsync(model.Form.ToRequest());
             return RedirectWithSuccess(
                 nameof(Index),
                 null,
@@ -51,7 +51,7 @@ public sealed class SettingsController : EmailMarketingControllerBase
         }
         catch (Exception exception)
         {
-            ModelState.AddModelError(string.Empty, DescribeApiError(exception));
+            ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);
         }
     }

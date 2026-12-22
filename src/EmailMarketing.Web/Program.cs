@@ -1,5 +1,6 @@
 using System.Globalization;
-using EmailMarketing.Web.Clients;
+using EmailMarketing.Core;
+using EmailMarketing.Web;
 using EmailMarketing.Web.Security;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -10,11 +11,38 @@ CultureInfo.DefaultThreadCurrentUICulture = ru;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// On Render the public URL of this web service is the correct base for
+// tracking links unless it was explicitly overridden through the environment.
+if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("EmailMarketing__PublicBaseUrl")))
+{
+    var renderUrl = Environment.GetEnvironmentVariable("RENDER_EXTERNAL_URL");
+    if (!string.IsNullOrWhiteSpace(renderUrl))
+    {
+        builder.Configuration["EmailMarketing:PublicBaseUrl"] = renderUrl.TrimEnd('/');
+    }
+}
+
 var port = Environment.GetEnvironmentVariable("PORT");
 if (int.TryParse(port, out var portNumber) && portNumber is > 0 and <= 65535)
 {
     builder.WebHost.UseUrls($"http://0.0.0.0:{portNumber}");
 }
+
+var connectionString = builder.Configuration.GetConnectionString("EmailMarketing")
+    ?? throw new InvalidOperationException(
+        "ConnectionStrings:EmailMarketing must contain a PostgreSQL connection string.");
+
+var settingsFile = builder.Configuration["EmailMarketingSettingsFile"]
+    ?? "email-marketing-settings.json";
+if (!Path.IsPathRooted(settingsFile))
+{
+    settingsFile = Path.Combine(builder.Environment.ContentRootPath, settingsFile);
+}
+
+builder.Services.AddEmailMarketingEntityFrameworkCore(
+    connectionString,
+    options => builder.Configuration.GetSection("EmailMarketing").Bind(options));
+builder.Services.AddEmailMarketingJsonSettings(settingsFile);
 
 var usersFile = builder.Configuration["WebAuth:UsersFile"] ?? "App_Data/users.json";
 if (!Path.IsPathRooted(usersFile))
@@ -54,32 +82,10 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
 });
 
-builder.Services.AddHttpClient<EmailMarketingApiClient>(client =>
-{
-    var baseUrl = builder.Configuration["EmailMarketingApi:BaseUrl"] ?? "http://localhost:5118";
-    if (!baseUrl.EndsWith('/'))
-    {
-        baseUrl += "/";
-    }
-
-    if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri))
-    {
-        throw new InvalidOperationException(
-            "EmailMarketingApi:BaseUrl must be an absolute URL, for example http://localhost:5118.");
-    }
-
-    client.BaseAddress = baseUri;
-    client.Timeout = TimeSpan.FromSeconds(60);
-
-    var apiKey = builder.Configuration["EmailMarketingApi:ApiKey"];
-    if (!string.IsNullOrWhiteSpace(apiKey))
-    {
-        client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
-    }
-});
-
 var app = builder.Build();
 
+await app.Services.InitializeEmailMarketingDatabaseAsync();
+await app.Services.GetRequiredService<EmailMarketingSettingsManager>().LoadAsync();
 await app.Services.GetRequiredService<WebUserStore>().InitializeAsync();
 
 if (!app.Environment.IsDevelopment())
@@ -93,7 +99,6 @@ app.MapStaticAssets();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapEmailMarketingPublicEndpoints();
 
 app.Run();
-
-

@@ -1,5 +1,4 @@
-using EmailMarketing.AspNetCore;
-using EmailMarketing.Web.Clients;
+using EmailMarketing.Core;
 using EmailMarketing.Web.Models;
 using EmailMarketing.Web.Security;
 using EmailMarketing.Web.ViewModels;
@@ -11,8 +10,8 @@ namespace EmailMarketing.Web.Controllers;
 [Route("Templates")]
 public sealed class TemplatesController : EmailMarketingControllerBase
 {
-    public TemplatesController(EmailMarketingApiClient api)
-        : base(api)
+    public TemplatesController(EmailMarketingClient client)
+        : base(client)
     {
     }
 
@@ -23,12 +22,12 @@ public sealed class TemplatesController : EmailMarketingControllerBase
 
         try
         {
-            model.Templates = await Api.GetTemplatesAsync(HttpContext.RequestAborted);
+            model.Templates = await Client.GetTemplatesAsync(HttpContext.RequestAborted);
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            model.ErrorMessage = DescribeApiError(exception);
+            model.ErrorMessage = DescribeError(exception);
         }
 
         return View(model);
@@ -47,7 +46,7 @@ public sealed class TemplatesController : EmailMarketingControllerBase
 
         try
         {
-            var template = await Api.GetTemplateAsync(id.Value, HttpContext.RequestAborted);
+            var template = await Client.GetTemplateAsync(id.Value, HttpContext.RequestAborted);
             model.Form = new TemplateFormModel
             {
                 Name = template.Name,
@@ -58,9 +57,9 @@ public sealed class TemplatesController : EmailMarketingControllerBase
             };
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            model.ErrorMessage = DescribeApiError(exception);
+            model.ErrorMessage = DescribeError(exception);
         }
 
         return View(model);
@@ -83,7 +82,7 @@ public sealed class TemplatesController : EmailMarketingControllerBase
 
             if (id is null)
             {
-                await Api.CreateTemplateAsync(
+                await Client.CreateTemplateAsync(
                     new CreateTemplateRequest(
                         model.Form.Name,
                         model.Form.Subject,
@@ -94,7 +93,7 @@ public sealed class TemplatesController : EmailMarketingControllerBase
             }
             else
             {
-                await Api.UpdateTemplateAsync(
+                await Client.UpdateTemplateAsync(
                     id.Value,
                     new UpdateTemplateRequest(
                         model.Form.Name,
@@ -108,9 +107,9 @@ public sealed class TemplatesController : EmailMarketingControllerBase
             return RedirectWithSuccess(nameof(Index), null, "Шаблон сохранён.");
         }
         catch (Exception exception) when (
-            exception is EmailMarketingApiException or HttpRequestException or TaskCanceledException)
+            exception is EmailMarketingException or OperationCanceledException)
         {
-            ModelState.AddModelError(string.Empty, DescribeApiError(exception));
+            ModelState.AddModelError(string.Empty, DescribeError(exception));
             return View(model);
         }
     }

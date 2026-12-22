@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using EmailMarketing.AspNetCore;
+using EmailMarketing.Core;
 
 namespace EmailMarketing.Web.Models;
 

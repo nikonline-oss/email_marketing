@@ -1,21 +1,15 @@
-using EmailMarketing.Web.Clients;
+using EmailMarketing.Core;
 
 namespace EmailMarketing.Web.Controllers;
 
 public abstract class EmailMarketingControllerBase : AuthorizedControllerBase
 {
-    protected EmailMarketingControllerBase(EmailMarketingApiClient api)
+    protected EmailMarketingControllerBase(EmailMarketingClient client)
     {
-        Api = api;
+        Client = client;
     }
 
-    protected EmailMarketingApiClient Api { get; }
+    protected EmailMarketingClient Client { get; }
 
-    protected static string DescribeApiError(Exception exception) => exception switch
-    {
-        EmailMarketingApiException apiException => apiException.Message,
-        HttpRequestException => "Не удалось связаться с EmailMarketing API. Убедитесь, что API запущен.",
-        TaskCanceledException => "Превышено время ожидания ответа API.",
-        _ => exception.Message
-    };
+    protected static string DescribeError(Exception exception) => exception.Message;
 }

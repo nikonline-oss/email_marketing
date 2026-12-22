@@ -30,6 +30,7 @@ public static class EmailMarketingServiceCollectionExtensions
         services.TryAddScoped<TemplateService>();
         services.TryAddScoped<MailingService>();
         services.TryAddScoped<EmailTrackingService>();
+        services.TryAddScoped<EmailMarketingClient>();
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, EmailMarketingBackgroundService>());
         return services;
