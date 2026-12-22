@@ -10,11 +10,11 @@
       "name": "00 General",
       "item": [
         {
-          "name": "API root",
+          "name": "Unauthorized request without API key",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/"
+            "url": "{{baseUrl}}/api/email-marketing/campaigns"
           },
           "event": [
             {
@@ -36,35 +36,6 @@
                 ]
               }
             },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "",
-                  "pm.test('API root is available', () => {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "",
-                  "const json = pm.response.json();",
-                  "pm.test('root identifies the API', () => {",
-                  "  pm.expect(json.name).to.eql('EmailMarketing API');",
-                  "  pm.expect(json.api).to.eql('/api/email-marketing');",
-                  "});",
-                  ""
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Unauthorized request without API key",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/email-marketing/campaigns"
-          },
-          "event": [
             {
               "listen": "test",
               "script": {

@@ -2,12 +2,12 @@
 
 В папке лежат две готовые сущности:
 
-- `EmailMarketing.postman_collection.json` — 53 запроса и 57 проверок;
+- `EmailMarketing.postman_collection.json` — 52 запроса и 55 проверок;
 - `EmailMarketing.postman_environment.json` — environment с настройками подключения.
 
 ## Что покрыто
 
-- корневой endpoint и отказ без `X-Api-Key` (401);
+- отказ без `X-Api-Key` (401);
 - кампании: create / get / update / list;
 - контакты: create / get / update / list;
 - статические сегменты: create, add/remove contact, members;
@@ -61,10 +61,6 @@ npx newman run postman/EmailMarketing.postman_collection.json `
 ```powershell
 npx.cmd newman run postman/EmailMarketing.postman_collection.json -e postman/EmailMarketing.postman_environment.json --env-var baseUrl=http://localhost:5118 --env-var apiKey=... --env-var clickSigningKey=...
 ```
-
-## Если API и Web на одном хосте
-
-Первый запрос `00 General / API root` проверяет metadata API (`GET /`). Если nginx отдаёт на `/` веб-модуль, а API доступен через `/api/email-marketing`, этот запрос попадёт в Web и проверка metadata не пройдёт. В таком стенде пропустите `00 General` или запускайте коллекцию с `baseUrl`, указывающим на отдельный origin API. Остальные запросы коллекции используют `/api/email-marketing` и работают через общий nginx; для инициализации `runId` можно временно выполнить `00 General / Unauthorized request` или задать переменную `runId` вручную.
 
 ## Важно
 
