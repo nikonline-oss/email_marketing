@@ -42,6 +42,8 @@ public sealed class SmtpEmailSenderTests
         Assert.Equal("SMTP test", message.Subject);
         Assert.Equal("user@example.test", message.To.Mailboxes.Single().Address);
         Assert.Equal("noreply@example.test", message.From.Mailboxes.Single().Address);
+        Assert.NotNull(message.MessageId);
+        Assert.Contains("@example.test", message.MessageId);
         Assert.NotNull(message.HtmlBody);
         Assert.Contains("Hello SMTP", message.HtmlBody);
         Assert.NotNull(message.Headers["List-Unsubscribe"]);

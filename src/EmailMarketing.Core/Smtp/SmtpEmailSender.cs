@@ -2,6 +2,7 @@ using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
+using MimeKit.Utils;
 
 namespace EmailMarketing.Core;
 
@@ -29,6 +30,7 @@ public sealed class SmtpEmailSender : IEmailSender
         try
         {
             mimeMessage = new MimeMessage();
+            mimeMessage.MessageId = BuildMessageId(message.FromEmail);
             mimeMessage.From.Add(new MailboxAddress(message.FromName ?? string.Empty, message.FromEmail));
             mimeMessage.To.Add(new MailboxAddress(message.ToName ?? string.Empty, message.ToEmail));
 
@@ -111,5 +113,22 @@ public sealed class SmtpEmailSender : IEmailSender
                 }
             }
         }
+    }
+
+    private static string BuildMessageId(string fromEmail)
+    {
+        var at = fromEmail.LastIndexOf('@');
+        if (at < 0 || at == fromEmail.Length - 1)
+        {
+            return MimeUtils.GenerateMessageId();
+        }
+
+        var domain = fromEmail[(at + 1)..].Trim().TrimEnd('.');
+        if (domain.Length == 0)
+        {
+            return MimeUtils.GenerateMessageId();
+        }
+
+        return MimeUtils.GenerateMessageId(domain.ToLowerInvariant());
     }
 }
